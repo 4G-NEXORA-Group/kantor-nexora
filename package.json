@@ -14,7 +14,12 @@
     "typescript": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "@react-three/fiber": "^8.17.10",
+    "@react-three/drei": "^9.120.8",
+    "three": "^0.171.0"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@types/three": "^0.171.0"
+  }
 }
