@@ -1,44 +1,70 @@
-# 4G NEXORA GROUP — Virtual Headquarters (Build 01)
+# 4G NEXORA GROUP — Virtual Headquarters
 
-Starter project frontend untuk website dan dashboard Virtual Headquarters 2D 4G NEXORA GROUP.
+Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build saat ini mencakup dashboard 2D, kantor virtual 3D enam lantai, direktori 15 specialist agents, 6 shared agents, pengelolaan tugas demo, pusat persetujuan, dan draft skema Supabase.
 
-## Kebutuhan
-- Node.js versi LTS
-- npm
-- Git (opsional untuk sinkronisasi repository)
+## Yang tersedia di branch 3D
 
-## Menjalankan di komputer
-1. Ekstrak file ZIP.
-2. Buka folder hasil ekstrak di VS Code.
-3. Buka Terminal pada folder proyek.
-4. Jalankan:
+- Dashboard Founder/CEO (overview).
+- **3D Virtual Office** dengan gedung enam lantai yang dapat diputar dan di-zoom.
+- Pemilihan lantai dan panel rincian divisi/agen.
+- Penempatan 15 specialist agents dan 6 shared agents pada lantai berdasarkan divisi.
+- Direktori agen, pencarian, serta uraian misi dan kemampuan.
+- Task Manager dan Approval Center dalam mode demo browser.
+- Draft skema Supabase di `001_virtual_hq_schema.sql`.
+
+## Status yang perlu dipahami
+
+Aplikasi ini masih **prototype frontend / blueprint**, belum sistem operasional produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan, bukan berarti agen sedang bekerja. Data tugas dan persetujuan saat ini masih berada pada state browser; belum persisten dan belum diproses oleh runtime AI.
+
+Belum tersedia:
+- Login Founder dan kontrol akses produksi.
+- Database Supabase yang sudah dihubungkan dan dimigrasikan.
+- Runtime/orchestrator model AI dan worker latar belakang.
+- Scheduler mandiri, task queue persisten, memori agen, dan audit trail aktif.
+- Integrasi email, WhatsApp, pembayaran, layanan klien, maupun media sosial.
+- Deployment hosting dan pemantauan 24/7.
+
+## Menjalankan proyek
+
+Memerlukan Node.js LTS dan npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-5. Buka alamat lokal yang ditampilkan Vite, biasanya `http://localhost:5173`.
+Buka URL lokal yang ditampilkan Vite (umumnya `http://localhost:5173`).
 
-## Membuat build
+Untuk memeriksa build produksi:
+
 ```bash
 npm run build
 npm run preview
 ```
 
-## Isi utama
-- `src/App.tsx` — UI website Virtual HQ.
-- `src/agentRegistry.ts` — konfigurasi blueprint 15 specialist agents dan 6 shared agents.
-- `src/styles.css` — tema dan layout responsif.
-- `supabase/migrations/001_virtual_hq_schema.sql` — draft skema database.
-- `docs/IMPLEMENTATION_STATUS.md` — ruang lingkup dan tahapan implementasi.
+## Teknologi
 
-## Deploy gratis (opsi)
-Frontend statis Vite dapat dipublikasikan melalui Cloudflare Pages atau GitHub Pages. Untuk Cloudflare Pages, hubungkan repository GitHub, gunakan build command `npm run build`, dan output directory `dist`.
+- React + TypeScript + Vite.
+- Three.js melalui React Three Fiber dan Drei untuk lingkungan 3D.
+- Lucide React untuk ikon.
+- Supabase SQL draft sebagai titik awal database, belum diaktifkan.
 
-## Catatan keamanan penting
-- Jangan pernah mengirim password, token, atau API key rahasia ke chat.
-- Jangan menaruh Supabase `service_role` key di frontend.
-- Jangan memberi role Founder melalui input browser atau self-registration.
+## Peta file utama
+
+- `App.tsx` — shell dashboard dan navigasi.
+- `VirtualHeadquarters3D.tsx` — gedung 3D, enam lantai, penempatan agen, dan detail lantai.
+- `agentRegistry.ts` — blueprint 15 specialist agents dan 6 shared agents.
+- `styles.css` — tema dan layout responsif.
+- `001_virtual_hq_schema.sql` — draft skema Supabase.
+
+## Arah implementasi
+
+Tahap berikutnya adalah autentikasi Founder, database dan audit log, backend task queue, model AI runtime dan orchestrator, worker/scheduler, lalu integrasi eksternal dengan approval-first governance. Aplikasi 24/7 memerlukan hosting dan layanan AI yang terus berjalan; biaya bergantung penyedia dan pemakaian.
+
+## Keamanan
+
+- Jangan commit file rahasia, password, token, atau API key.
+- Jangan letakkan Supabase `service_role` key di frontend.
+- Jangan memberi role Founder melalui self-registration.
 - Review dan uji SQL pada proyek development sebelum produksi.
-- Build 01 belum memiliki backend, login, database aktif, atau AI agent runtime.
+- Pembayaran, kontrak, pesan eksternal, publikasi dan perubahan sistem produksi wajib melewati persetujuan Founder.
