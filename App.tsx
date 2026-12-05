@@ -1,28 +1,70 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { agents, sharedAgents } from './agentRegistry';
 import VirtualHeadquarters3D from './VirtualHeadquarters3D';
+import ApprovalCenter from './ApprovalCenter';
+import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, initialApprovals } from './approvalData';
+import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus } from './approvalData';
 import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
 type Task={id:number,title:string,division:string,priority:string,status:string};
-type Approval={id:number,title:string,category:string,owner:string,status:string};
 const initialTasks:Task[]=[
 {id:1,title:'Susun spesifikasi teknis Virtual Headquarters',division:'4G AI Systems',priority:'Tinggi',status:'Berjalan'},
 {id:2,title:'Siapkan struktur layanan dan proposal website',division:'4G Web Studio AI',priority:'Sedang',status:'Menunggu'},
 {id:3,title:'Buat kalender konten pengenalan 4G NEXORA',division:'4G Media Studio AI',priority:'Sedang',status:'Menunggu'}
 ];
-const initialApprovals:Approval[]=[
-{id:1,title:'Persetujuan publikasi konten resmi',category:'Publikasi eksternal',owner:'4G Media Studio AI',status:'Menunggu'},
-{id:2,title:'Persetujuan penggunaan layanan berbayar',category:'Pengeluaran',owner:'4G Cloud AI',status:'Menunggu'}
-];
+function loadStoredArray<T>(key: string, fallback: T[]): T[] {
+ try {
+  const raw = window.localStorage.getItem(key);
+  if (!raw) return fallback;
+  const parsed: unknown = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed as T[] : fallback;
+ } catch {
+  return fallback;
+ }
+}
+
+function approvalIsComplete(request: ApprovalRequest) {
+ const isUrl = (value: string) => {
+  try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:'; }
+  catch { return false; }
+ };
+ const d = request.details;
+ if (request.category === 'Publikasi eksternal') {
+  return isUrl(d.draftUrl) && Boolean(d.channel.trim()) && Boolean(d.targetAudience.trim()) && Boolean(d.plannedPublishAt) && d.rightsConfirmed;
+ }
+ const amount = Number(d.budgetAmount.replace(/[^0-9]/g, ''));
+ return Boolean(d.provider.trim()) && Number.isFinite(amount) && amount > 0 && Boolean(d.billingCycle.trim()) && Boolean(d.purpose.trim()) && isUrl(d.quotationUrl);
+}
+
 export default function App(){
  const [tab,setTab]=useState('overview'); const [query,setQuery]=useState(''); const [selectedFloor,setSelectedFloor]=useState(1);
- const [tasks,setTasks]=useState(initialTasks); const [approvals,setApprovals]=useState(initialApprovals);
+ const [tasks,setTasks]=useState(initialTasks);
+ const [approvals,setApprovals]=useState<ApprovalRequest[]>(()=>loadStoredArray(APPROVALS_STORAGE_KEY, initialApprovals));
+ const [approvalHistory,setApprovalHistory]=useState<ApprovalAuditEntry[]>(()=>loadStoredArray(APPROVAL_AUDIT_STORAGE_KEY, []));
  const [taskTitle,setTaskTitle]=useState(''); const [taskDivision,setTaskDivision]=useState('4G Central AI');
- const [notice,setNotice]=useState('Mode demo lokal — data belum tersimpan ke server.');
+ const [notice,setNotice]=useState('Mode demo lokal — data hanya tersimpan di browser ini.');
+ useEffect(()=>{try{window.localStorage.setItem(APPROVALS_STORAGE_KEY,JSON.stringify(approvals));}catch{setNotice('Penyimpanan browser tidak tersedia; perubahan approval hanya sementara.');}},[approvals]);
+ useEffect(()=>{try{window.localStorage.setItem(APPROVAL_AUDIT_STORAGE_KEY,JSON.stringify(approvalHistory));}catch{setNotice('Riwayat audit tidak dapat disimpan pada browser ini.');}},[approvalHistory]);
  const filtered=useMemo(()=>agents.filter(a=>(a.name+' '+a.division+' '+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
  const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck]];
  function addTask(){if(!taskTitle.trim())return;setTasks(p=>[{id:Date.now(),title:taskTitle.trim(),division:taskDivision,priority:'Sedang',status:'Menunggu'},...p]);setTaskTitle('');setNotice('Tugas ditambahkan pada sesi demo ini.');}
- function approve(id:number, status:string){setApprovals(p=>p.map(a=>a.id===id?{...a,status}:a));setNotice('Status persetujuan diperbarui pada sesi demo ini.');}
+ function saveApprovalDetails(id: string, details: ApprovalDetails){
+  const request = approvals.find(item=>item.id===id);
+  if(!request || request.status!=='Menunggu') return;
+  setApprovals(p=>p.map(item=>item.id===id?{...item,details:{...details}}:item));
+  setApprovalHistory(p=>[...p,{id:'AUD-'+Date.now(),approvalId:id,approvalTitle:request.title,action:'Detail permintaan diperbarui (demo)',note:'Rincian ditinjau dan disimpan pada browser ini.',actor:'Founder (demo)',createdAt:new Date().toISOString()}]);
+  setNotice('Detail permintaan dan catatan audit disimpan pada browser ini.');
+ }
+ function decideApproval(id: string, status: ApprovalStatus, note: string){
+  const request=approvals.find(item=>item.id===id);
+  if(!request || request.status!=='Menunggu') return;
+  if(status==='Disetujui (simulasi)' && !approvalIsComplete(request)) return;
+  if(status==='Ditolak (simulasi)' && note.trim().length<10) return;
+  const decidedAt=new Date().toISOString();
+  setApprovals(p=>p.map(item=>item.id===id?{...item,status,decisionNote:note,decidedAt}:item));
+  setApprovalHistory(p=>[...p,{id:'AUD-'+Date.now(),approvalId:id,approvalTitle:request.title,action:status,note:note || 'Tidak ada catatan tambahan.',actor:'Founder (demo)',createdAt:decidedAt}]);
+  setNotice('Keputusan simulasi dan riwayat audit diperbarui. Tidak ada tindakan eksternal yang dijalankan.');
+ }
  return <div className="app-shell">
   <aside className="sidebar"><div className="brand"><div className="brand-mark">4G</div><div><b>NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div></div>
    <div className="workspace"><span className="eyebrow">WORKSPACE</span><div className="workspace-card"><Building2 size={18}/><div><b>4G Group</b><small>Founder workspace</small></div><span className="online"/></div></div>
@@ -40,7 +82,7 @@ export default function App(){
   {tab==='office'&&<><div className="page-intro"><span className="eyebrow">VIRTUAL HEADQUARTERS · 3D</span><h2>Kantor digital 4G NEXORA GROUP</h2><p>Jelajahi gedung enam lantai, ruang kerja setiap divisi, dan penempatan 15 specialist agents serta 6 shared agents.</p></div><VirtualHeadquarters3D agents={agents} sharedAgents={sharedAgents} selectedFloor={selectedFloor} onSelectFloor={setSelectedFloor}/></>}
   {tab==='agents'&&<><div className="page-intro"><span className="eyebrow">AGENT DIRECTORY</span><h2>15 Specialist Agents</h2><p>Konfigurasi peran dan mandat setiap unit. Semua agent masih berstatus blueprint, belum terhubung ke model AI.</p></div><div className="searchbar"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, divisi, atau peran agent..."/></div><div className="agent-grid">{filtered.map(a=><article className="agent-card" key={a.id}><div className="agent-card-top"><div className="agent-icon"><Bot/></div><span className="tag">BLUEPRINT</span></div><span className="eyebrow">{a.division}</span><h3>{a.name}</h3><b className="agent-role">{a.role}</b><p>{a.mission}</p><div className="capabilities">{a.capabilities.map(c=><span key={c}>{c}</span>)}</div><div className="approval-line"><ShieldCheck size={14}/> {a.approvalRequired.length} kategori perlu approval</div></article>)}</div><section className="panel shared-panel"><div className="panel-head"><div><span className="eyebrow">CROSS-DIVISION</span><h3>Shared Agents</h3></div></div><div className="shared-grid">{sharedAgents.map(s=><div key={s}><CheckCircle2 size={16}/>{s}</div>)}</div></section></>}
   {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>Daftar pekerjaan lintas divisi. Penambahan dan perubahan di halaman ini hanya tersimpan selama sesi browser.</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
-  {tab==='approvals'&&<><div className="page-intro"><span className="eyebrow">FOUNDER CONTROL</span><h2>Approval Center</h2><p>Tindakan eksternal, finansial, legal, publikasi, dan perubahan produksi wajib melalui persetujuan Founder.</p></div><div className="notice"><ShieldCheck size={18}/><div><b>Approval-first governance</b><p>Agent hanya menyiapkan rekomendasi dan draft. Persetujuan pada demo ini belum mengeksekusi tindakan nyata.</p></div></div><section className="panel"><div className="panel-head"><div><span className="eyebrow">REVIEW QUEUE</span><h3>Permintaan persetujuan</h3></div></div>{approvals.map(a=><div className="approval-row" key={a.id}><div className="approval-symbol"><ShieldCheck/></div><div className="approval-detail"><b>{a.title}</b><small>{a.owner} · {a.category}</small></div><span className={a.status==='Menunggu'?'status pending':'status done'}>{a.status}</span>{a.status==='Menunggu'?<div className="approval-actions"><button onClick={()=>approve(a.id,'Disetujui')}>Setujui</button><button onClick={()=>approve(a.id,'Ditolak')}>Tolak</button></div>:null}</div>)}</section></>}
+  {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} onSaveDetails={saveApprovalDetails} onDecision={decideApproval}/>}
   <footer>© 2026 4G NEXORA GROUP <span>FOUNDER-LED · APPROVAL-FIRST · AI-ASSISTED</span></footer>
   </div></main><div className="toast"><span className="toast-dot"/>{notice}</div></div>
 }
