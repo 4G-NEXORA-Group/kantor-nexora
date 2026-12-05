@@ -20,7 +20,7 @@ export default function App(){
  const [taskTitle,setTaskTitle]=useState(''); const [taskDivision,setTaskDivision]=useState('4G Central AI');
  const [notice,setNotice]=useState('Mode demo lokal — data belum tersimpan ke server.');
  const filtered=useMemo(()=>agents.filter(a=>(a.name+' '+a.division+' '+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
- const nav=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck]];
+ const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck]];
  function addTask(){if(!taskTitle.trim())return;setTasks(p=>[{id:Date.now(),title:taskTitle.trim(),division:taskDivision,priority:'Sedang',status:'Menunggu'},...p]);setTaskTitle('');setNotice('Tugas ditambahkan pada sesi demo ini.');}
  function approve(id:number, status:string){setApprovals(p=>p.map(a=>a.id===id?{...a,status}:a));setNotice('Status persetujuan diperbarui pada sesi demo ini.');}
  return <div className="app-shell">
