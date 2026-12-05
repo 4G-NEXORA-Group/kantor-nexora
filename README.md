@@ -9,12 +9,13 @@ Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build saat ini mencakup d
 - Pemilihan lantai dan panel rincian divisi/agen.
 - Penempatan 15 specialist agents dan 6 shared agents pada lantai berdasarkan divisi.
 - Direktori agen, pencarian, serta uraian misi dan kemampuan.
-- Task Manager dan Approval Center dalam mode demo browser.
+- Task Manager dalam mode demo browser.
+- Approval Center dengan detail permintaan, checklist kelengkapan, penguncian persetujuan untuk permintaan yang belum lengkap, konfirmasi keputusan dua tahap, alasan penolakan, filter, dan riwayat audit lokal.
 - Draft skema Supabase di `001_virtual_hq_schema.sql`.
 
 ## Status yang perlu dipahami
 
-Aplikasi ini masih **prototype frontend / blueprint**, belum sistem operasional produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan, bukan berarti agen sedang bekerja. Data tugas dan persetujuan saat ini masih berada pada state browser; belum persisten dan belum diproses oleh runtime AI.
+Aplikasi ini masih **prototype frontend / blueprint**, belum sistem operasional produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan, bukan berarti agen sedang bekerja. Data tugas masih berupa state sesi browser. Data Approval Center dan riwayatnya disimpan secara lokal pada browser yang digunakan; tidak tersinkron ke perangkat lain, tidak memiliki autentikasi Founder, dan belum dijalankan oleh backend.
 
 Belum tersedia:
 - Login Founder dan kontrol akses produksi.
@@ -51,7 +52,9 @@ npm run preview
 
 ## Peta file utama
 
-- `App.tsx` — shell dashboard dan navigasi.
+- `App.tsx` — shell dashboard, navigasi, dan penyimpanan lokal demo.
+- `ApprovalCenter.tsx` — pemeriksaan permintaan, checklist, konfirmasi keputusan, dan tampilan audit trail.
+- `approvalData.ts` — tipe data, contoh permintaan, dan kunci penyimpanan Approval Center.
 - `VirtualHeadquarters3D.tsx` — gedung 3D, enam lantai, penempatan agen, dan detail lantai.
 - `agentRegistry.ts` — blueprint 15 specialist agents dan 6 shared agents.
 - `styles.css` — tema dan layout responsif.

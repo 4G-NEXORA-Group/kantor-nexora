@@ -10,7 +10,12 @@
 - Detail fungsi lantai, daftar divisi, daftar agen yang ditempatkan di lantai.
 - Direktori 15 specialist agents beserta misi, kemampuan, dan kategori persetujuan.
 - Daftar 6 shared agents.
-- Task Manager dan Approval Center untuk demonstrasi alur.
+- Task Manager demonstrasi browser.
+- Approval Center dengan rincian permintaan, checklist kelengkapan per kategori, filter, dan status permintaan.
+- Persetujuan diblokir hingga semua informasi wajib dilengkapi dan disimpan.
+- Konfirmasi keputusan dua tahap; penolakan mensyaratkan alasan.
+- Riwayat audit lokal untuk perubahan detail dan keputusan simulasi.
+- Penyimpanan persetujuan/riwayat pada localStorage browser, bukan database server.
 - Layout responsif.
 - Draft skema Supabase pada `001_virtual_hq_schema.sql`.
 
@@ -27,7 +32,9 @@
 Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan perusahaan otonom produksi:
 - Agen masih blueprint dan belum memanggil model AI.
 - Belum ada login atau autentikasi Founder.
-- Task dan approval masih state browser, belum tersimpan ke database.
+- Task Manager masih state sesi browser.
+- Approval Center dan riwayatnya tersimpan di localStorage browser yang sama, tetapi belum tersinkron atau tersimpan di database server.
+- Persetujuan masih berupa simulasi UI dan tidak mengeksekusi publikasi, transaksi, pembelian, atau tindakan eksternal.
 - Belum ada backend, persistent queue, orchestrator, worker atau scheduler.
 - Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan.
 - SQL Supabase belum diterapkan atau diaudit.
@@ -39,9 +46,9 @@ Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan per
 Arsitektur tetap approval-first sesuai keputusan Founder. Agen nantinya boleh melakukan riset, analisis, persiapan draft dan pekerjaan internal sesuai wewenang. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif memerlukan persetujuan Founder.
 
 ## Tahap implementasi berikutnya
-1. Build dan review UI 3D pada preview branch.
-2. Implementasikan autentikasi Founder dan role-based access control.
-3. Aktifkan database, migrasi, backup dan audit trail.
+1. Selesaikan review Approval Center dan UI 3D pada preview branch.
+2. Implementasikan autentikasi Founder dan role-based access control sebelum data/keputusan digunakan secara operasional.
+3. Aktifkan database, migrasi, backup dan audit trail server-side.
 4. Bangun backend task queue persisten dan agent runtime/orchestrator.
 5. Tambahkan scheduler, worker, retry, logging, monitoring dan memory.
 6. Hubungkan provider AI melalui backend, bukan browser.

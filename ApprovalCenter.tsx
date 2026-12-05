@@ -1,0 +1,244 @@
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle, Check, CheckCircle2, Clock3, ExternalLink, FileCheck2,
+  History, Info, LockKeyhole, Save, ShieldCheck, X, XCircle
+} from "lucide-react";
+import type {
+  ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus
+} from "./approvalData";
+
+type Decision = "Disetujui (simulasi)" | "Ditolak (simulasi)";
+
+type Props = {
+  approvals: ApprovalRequest[];
+  history: ApprovalAuditEntry[];
+  onSaveDetails: (id: string, details: ApprovalDetails) => void;
+  onDecision: (id: string, decision: Decision, note: string) => void;
+};
+
+function validHttpUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function missingRequirements(request: ApprovalRequest, details: ApprovalDetails) {
+  if (request.category === "Publikasi eksternal") {
+    return [
+      { label: "Tautan draft atau pratinjau konten", done: validHttpUrl(details.draftUrl) },
+      { label: "Kanal publikasi", done: Boolean(details.channel.trim()) },
+      { label: "Target audiens", done: Boolean(details.targetAudience.trim()) },
+      { label: "Tanggal dan waktu publikasi", done: Boolean(details.plannedPublishAt) },
+      { label: "Hak penggunaan aset sudah diperiksa", done: details.rightsConfirmed }
+    ];
+  }
+  const amount = Number(details.budgetAmount.replace(/[^0-9]/g, ""));
+  return [
+    { label: "Nama penyedia layanan", done: Boolean(details.provider.trim()) },
+    { label: "Nominal biaya yang jelas", done: Number.isFinite(amount) && amount > 0 },
+    { label: "Periode penagihan", done: Boolean(details.billingCycle.trim()) },
+    { label: "Tujuan dan manfaat bisnis", done: Boolean(details.purpose.trim()) },
+    { label: "Tautan penawaran atau rincian harga", done: validHttpUrl(details.quotationUrl) }
+  ];
+}
+
+function statusClass(status: ApprovalStatus) {
+  if (status === "Disetujui (simulasi)") return "approved";
+  if (status === "Ditolak (simulasi)") return "rejected";
+  return "pending";
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+}
+
+export default function ApprovalCenter({ approvals, history, onSaveDetails, onDecision }: Props) {
+  const [filter, setFilter] = useState<"Semua" | "Menunggu" | "Diputuskan">("Semua");
+  const [search, setSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<ApprovalDetails | null>(null);
+  const [decision, setDecision] = useState<{ id: string; value: Decision } | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+
+  const pendingCount = approvals.filter(item => item.status === "Menunggu").length;
+  const readyCount = approvals.filter(item => item.status === "Menunggu" && missingRequirements(item, item.details).every(x => x.done)).length;
+  const decidedCount = approvals.length - pendingCount;
+  const filtered = useMemo(() => approvals.filter(item => {
+    const matchesFilter = filter === "Semua" ||
+      (filter === "Menunggu" && item.status === "Menunggu") ||
+      (filter === "Diputuskan" && item.status !== "Menunggu");
+    const haystack = (item.title + " " + item.owner + " " + item.category).toLowerCase();
+    return matchesFilter && haystack.includes(search.toLowerCase());
+  }), [approvals, filter, search]);
+
+  function openDetails(item: ApprovalRequest) {
+    if (expandedId === item.id) {
+      setExpandedId(null);
+      setDraft(null);
+      return;
+    }
+    setExpandedId(item.id);
+    setDraft({ ...item.details });
+  }
+
+  function updateDraft<K extends keyof ApprovalDetails>(key: K, value: ApprovalDetails[K]) {
+    setDraft(current => current ? { ...current, [key]: value } : current);
+  }
+
+  function saveDetails(item: ApprovalRequest) {
+    if (!draft) return;
+    onSaveDetails(item.id, draft);
+  }
+
+  function openDecision(item: ApprovalRequest, value: Decision) {
+    if (value === "Disetujui (simulasi)" && !missingRequirements(item, item.details).every(x => x.done)) return;
+    setDecision({ id: item.id, value });
+    setDecisionNote("");
+    setConfirmed(false);
+  }
+
+  function closeDecision() {
+    setDecision(null);
+    setDecisionNote("");
+    setConfirmed(false);
+  }
+
+  function submitDecision() {
+    if (!decision || !confirmed) return;
+    if (decision.value === "Ditolak (simulasi)" && decisionNote.trim().length < 10) return;
+    onDecision(decision.id, decision.value, decisionNote.trim());
+    closeDecision();
+    setExpandedId(null);
+    setDraft(null);
+  }
+
+  return <section className="approval-center">
+    <div className="page-intro approval-intro">
+      <span className="eyebrow">FOUNDER CONTROL</span>
+      <h2>Approval Center</h2>
+      <p>Periksa rincian, bukti, risiko, dan konsekuensi sebelum mengambil keputusan. Tindakan eksternal, finansial, legal, publikasi, dan perubahan produksi tetap memerlukan persetujuan Founder.</p>
+    </div>
+
+    <div className="approval-safety-banner">
+      <div className="approval-safety-icon"><LockKeyhole size={19}/></div>
+      <div>
+        <b>Approval-first · Kendali tetap di tangan Founder</b>
+        <p>Persetujuan pada versi ini hanya simulasi antarmuka. Tidak ada konten yang dipublikasikan, layanan yang dibeli, atau transaksi yang dijalankan.</p>
+      </div>
+    </div>
+
+    <div className="approval-metrics">
+      <div className="approval-metric"><span>MENUNGGU</span><strong>{pendingCount}</strong><small>Belum diputuskan</small></div>
+      <div className="approval-metric"><span>SIAP DITINJAU</span><strong>{readyCount}</strong><small>Informasi wajib lengkap</small></div>
+      <div className="approval-metric"><span>RIWAYAT KEPUTUSAN</span><strong>{decidedCount}</strong><small>Keputusan simulasi</small></div>
+    </div>
+
+    <section className="panel approval-queue">
+      <div className="panel-head approval-queue-head">
+        <div><span className="eyebrow">REVIEW QUEUE</span><h3>Permintaan persetujuan</h3></div>
+        <input className="approval-search" aria-label="Cari permintaan" value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari permintaan..."/>
+      </div>
+      <div className="approval-filters" role="tablist" aria-label="Filter permintaan">
+        {(["Semua", "Menunggu", "Diputuskan"] as const).map(value =>
+          <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{value}</button>
+        )}
+      </div>
+
+      {filtered.length === 0 && <div className="approval-empty"><Info size={18}/><span>Tidak ada permintaan yang cocok dengan filter ini.</span></div>}
+
+      {filtered.map(item => {
+        const checks = missingRequirements(item, item.details);
+        const complete = checks.every(check => check.done);
+        const isOpen = expandedId === item.id;
+        return <article className="approval-request" key={item.id}>
+          <div className="approval-request-top">
+            <div className="approval-symbol"><ShieldCheck size={19}/></div>
+            <div className="approval-detail">
+              <div className="approval-title-line"><b>{item.title}</b><span className={`approval-status ${statusClass(item.status)}`}>{item.status}</span></div>
+              <small>{item.id} · {item.owner} · {item.category}</small>
+              <p>{item.summary}</p>
+              <div className="approval-meta"><span><Clock3 size={12}/> {formatDate(item.requestedAt)}</span><span className={item.risk === "Tinggi" ? "risk-high" : "risk-medium"}><AlertTriangle size={12}/> Risiko {item.risk}</span><span className={complete ? "check-ready" : "check-incomplete"}>{checks.filter(x => x.done).length}/{checks.length} persyaratan terpenuhi</span></div>
+            </div>
+            <button className="approval-open-btn" onClick={() => openDetails(item)}>{isOpen ? "Tutup detail" : "Periksa detail"}</button>
+          </div>
+
+          {isOpen && draft && <div className="approval-detail-panel">
+            <div className="approval-detail-heading"><div><span className="eyebrow">REVIEW MATERIAL</span><h4>Detail permintaan dan bukti</h4></div><span className={complete ? "approval-complete" : "approval-incomplete"}>{complete ? <CheckCircle2 size={14}/> : <AlertTriangle size={14}/>} {complete ? "Siap ditinjau" : "Informasi belum lengkap"}</span></div>
+            <p className="approval-helper">Lengkapi data yang belum tersedia. Data yang diubah di sini hanya tersimpan pada browser ini, bukan ke server bersama.</p>
+
+            {item.category === "Publikasi eksternal" ? <div className="approval-form-grid">
+              <label className="approval-field approval-field-wide">Tautan draft atau pratinjau konten
+                <input type="url" value={draft.draftUrl} onChange={event => updateDraft("draftUrl", event.target.value)} placeholder="https://..."/>
+              </label>
+              <label className="approval-field">Kanal publikasi
+                <input value={draft.channel} onChange={event => updateDraft("channel", event.target.value)} placeholder="Contoh: Website resmi / Instagram"/>
+              </label>
+              <label className="approval-field">Target audiens
+                <input value={draft.targetAudience} onChange={event => updateDraft("targetAudience", event.target.value)} placeholder="Siapa yang akan melihat konten?"/>
+              </label>
+              <label className="approval-field">Rencana tanggal dan waktu
+                <input type="datetime-local" value={draft.plannedPublishAt} onChange={event => updateDraft("plannedPublishAt", event.target.value)}/>
+              </label>
+              <label className="approval-check-field"><input type="checkbox" checked={draft.rightsConfirmed} onChange={event => updateDraft("rightsConfirmed", event.target.checked)}/> Saya telah memeriksa hak penggunaan gambar, musik, logo, dan materi pihak ketiga.</label>
+            </div> : <div className="approval-form-grid">
+              <label className="approval-field">Penyedia layanan
+                <input value={draft.provider} onChange={event => updateDraft("provider", event.target.value)} placeholder="Nama perusahaan / layanan"/>
+              </label>
+              <label className="approval-field">Nominal biaya (IDR)
+                <input inputMode="numeric" value={draft.budgetAmount} onChange={event => updateDraft("budgetAmount", event.target.value)} placeholder="Contoh: 150000"/>
+              </label>
+              <label className="approval-field">Periode penagihan
+                <input value={draft.billingCycle} onChange={event => updateDraft("billingCycle", event.target.value)} placeholder="Bulanan / tahunan / sekali bayar"/>
+              </label>
+              <label className="approval-field">Tujuan dan manfaat bisnis
+                <input value={draft.purpose} onChange={event => updateDraft("purpose", event.target.value)} placeholder="Mengapa layanan ini dibutuhkan?"/>
+              </label>
+              <label className="approval-field approval-field-wide">Tautan penawaran atau rincian harga
+                <input type="url" value={draft.quotationUrl} onChange={event => updateDraft("quotationUrl", event.target.value)} placeholder="https://..."/>
+              </label>
+            </div>}
+
+            <div className="approval-requirements">
+              <b>Checklist wajib sebelum persetujuan</b>
+              <div>{checks.map(check => <span key={check.label} className={check.done ? "done" : "missing"}>{check.done ? <Check size={13}/> : <X size={13}/>} {check.label}</span>)}</div>
+            </div>
+            <div className="approval-detail-actions">
+              <button className="approval-save-btn" onClick={() => saveDetails(item)}><Save size={14}/> Simpan detail</button>
+              {item.status === "Menunggu" && <>
+                <button className="approval-accept-btn" disabled={!complete} title={!complete ? "Lengkapi semua persyaratan dan simpan detail terlebih dahulu." : "Buka konfirmasi Founder"} onClick={() => openDecision(item, "Disetujui (simulasi)")}><CheckCircle2 size={14}/> Setujui (simulasi)</button>
+                <button className="approval-reject-btn" onClick={() => openDecision(item, "Ditolak (simulasi)")}><XCircle size={14}/> Tolak</button>
+              </>}
+              {item.status !== "Menunggu" && <span className="approval-decided-note">Diputuskan: {formatDate(item.decidedAt || item.requestedAt)}</span>}
+            </div>
+            {item.decisionNote && <div className="approval-saved-note"><b>Catatan keputusan:</b> {item.decisionNote}</div>}
+          </div>}
+        </article>;
+      })}
+    </section>
+
+    <section className="panel approval-history">
+      <div className="panel-head"><div><span className="eyebrow">AUDIT TRAIL</span><h3>Riwayat aktivitas</h3></div><span className="approval-history-count">{history.length} catatan</span></div>
+      {history.length === 0 ? <div className="approval-empty"><History size={17}/><span>Belum ada aktivitas. Perubahan detail dan keputusan Founder akan tercatat di sini.</span></div> :
+        <div className="approval-history-list">{[...history].reverse().map(entry => <div className="approval-history-entry" key={entry.id}><span className="approval-history-mark"><History size={14}/></span><div><b>{entry.action} · {entry.approvalTitle}</b><small>{entry.actor} · {formatDate(entry.createdAt)}</small>{entry.note && <p>{entry.note}</p>}</div></div>)}</div>}
+    </section>
+
+    {decision && <div className="approval-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeDecision(); }}>
+      <div className="approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-modal-title">
+        <button className="approval-modal-close" aria-label="Tutup" onClick={closeDecision}><X size={18}/></button>
+        <span className="eyebrow">FOUNDER CONFIRMATION</span>
+        <h3 id="approval-modal-title">{decision.value === "Disetujui (simulasi)" ? "Konfirmasi persetujuan" : "Konfirmasi penolakan"}</h3>
+        <div className="approval-modal-warning"><AlertTriangle size={17}/><p>Ini hanya simulasi. Konfirmasi tidak akan mempublikasikan konten, membeli layanan, mengirim pesan, atau menjalankan tindakan eksternal.</p></div>
+        <label className="approval-field">Catatan Founder {decision.value === "Ditolak (simulasi)" ? "(wajib, minimal 10 karakter)" : "(opsional)"}
+          <textarea value={decisionNote} onChange={event => setDecisionNote(event.target.value)} placeholder="Tuliskan alasan atau arahan keputusan..."/>
+        </label>
+        <label className="approval-modal-confirm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/> Saya sudah memeriksa informasi dan memahami bahwa ini hanya perubahan status demo.</label>
+        <div className="approval-modal-actions"><button className="approval-modal-cancel" onClick={closeDecision}>Kembali</button><button className={decision.value === "Disetujui (simulasi)" ? "approval-accept-btn" : "approval-reject-btn"} disabled={!confirmed || (decision.value === "Ditolak (simulasi)" && decisionNote.trim().length < 10)} onClick={submitDecision}>Konfirmasi simulasi</button></div>
+      </div>
+    </div>}
+  </section>;
+}
