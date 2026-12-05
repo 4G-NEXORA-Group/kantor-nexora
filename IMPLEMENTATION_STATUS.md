@@ -1,35 +1,49 @@
-# 4G NEXORA GROUP — Build 01
+# 4G NEXORA GROUP — Implementation Status
 
-## Yang tersedia
-- Website frontend React + TypeScript + Vite.
-- Dashboard Virtual Headquarters 2D pada route utama.
+## Build saat ini: 3D Virtual Headquarters prototype
+
+### Sudah tersedia pada frontend
+- React + TypeScript + Vite dashboard.
+- Overview Founder/CEO.
+- **Kantor virtual 3D enam lantai** memakai Three.js / React Three Fiber.
+- Kamera 3D interaktif: rotasi, zoom, dan pemilihan lantai.
+- Detail fungsi lantai, daftar divisi, daftar agen yang ditempatkan di lantai.
 - Direktori 15 specialist agents beserta misi, kemampuan, dan kategori persetujuan.
 - Daftar 6 shared agents.
-- Overview organisasi dan metrik demo.
-- Task Manager: menambah tugas sementara pada state browser.
-- Approval Center: demo setuju/tolak untuk menampilkan alur governance.
-- Draft skema awal Supabase pada `supabase/migrations/001_virtual_hq_schema.sql`.
-- Tampilan responsif untuk desktop, tablet, dan ponsel.
+- Task Manager dan Approval Center untuk demonstrasi alur.
+- Layout responsif.
+- Draft skema Supabase pada `001_virtual_hq_schema.sql`.
 
-## Batasan yang wajib diketahui
-Build 01 adalah fondasi frontend dan blueprint. Ini **belum** merupakan sistem produksi:
+### Struktur gedung
+1. Executive Headquarters — Kantor Pusat / Founder / AI Central.
+2. Digital Services — Web Studio, Media Studio, solusi digital.
+3. Technology & Engineering — Automation, AI Systems, Cloud.
+4. Commercial Division — Sales, konsultasi bisnis, digital commerce.
+5. Products & Business Ventures — SaaS, properti, F&B, mobilitas.
+6. Knowledge & Intelligence — Academy, dokumentasi, research, QA, finance dan security shared functions.
+
+## Batasan wajib diketahui
+
+Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan perusahaan otonom produksi:
+- Agen masih blueprint dan belum memanggil model AI.
 - Belum ada login atau autentikasi Founder.
-- Data tugas dan approval belum tersimpan ke database.
-- Belum ada model AI/provider yang dihubungkan.
-- Belum ada backend, Edge Functions, tool gateway, atau audit trail aktif.
-- SQL belum diterapkan atau diaudit pada proyek Supabase.
-- Belum ada deployment hosting.
-- Virtual office 3D belum dibuat; Build 01 berfokus pada HQ 2D.
+- Task dan approval masih state browser, belum tersimpan ke database.
+- Belum ada backend, persistent queue, orchestrator, worker atau scheduler.
+- Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan.
+- SQL Supabase belum diterapkan atau diaudit.
+- Belum ada deployment hosting maupun operasi 24/7.
+- Integrasi email, WhatsApp, pembayaran, publikasi dan sistem eksternal belum ada.
 
 ## Kebijakan kendali
-Mode operasional yang direncanakan adalah approval-first. Agent boleh meneliti, menganalisis, menyusun draft, dan memberi rekomendasi. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif memerlukan persetujuan Founder.
 
-## Tahapan berikutnya
-1. Unggah source ke repository GitHub.
-2. Buat proyek Supabase uji coba.
-3. Review SQL dan desain role/permission sebelum migrasi.
-4. Implementasikan autentikasi, profil, dan proses Founder provisioning yang aman.
-5. Implementasikan backend untuk task, approval, audit log, dan kontrol akses.
-6. Hubungkan model AI melalui backend, bukan dari browser.
-7. Tambahkan deployment preview, testing, backup, dan monitoring.
-8. Rancang HQ 3D setelah fondasi 2D dan backend stabil.
+Arsitektur tetap approval-first sesuai keputusan Founder. Agen nantinya boleh melakukan riset, analisis, persiapan draft dan pekerjaan internal sesuai wewenang. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif memerlukan persetujuan Founder.
+
+## Tahap implementasi berikutnya
+1. Build dan review UI 3D pada preview branch.
+2. Implementasikan autentikasi Founder dan role-based access control.
+3. Aktifkan database, migrasi, backup dan audit trail.
+4. Bangun backend task queue persisten dan agent runtime/orchestrator.
+5. Tambahkan scheduler, worker, retry, logging, monitoring dan memory.
+6. Hubungkan provider AI melalui backend, bukan browser.
+7. Integrasikan layanan eksternal satu per satu dengan persetujuan CEO.
+8. Deploy dengan server/worker always-on dan pantau biaya serta keandalannya.
