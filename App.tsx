@@ -74,7 +74,7 @@ export default function App(){
    setFounderProfile(data as FounderProfile|null);
    setProfileError(error?.message??null);
    setProfileLoading(false);
-  }).catch(()=>{
+  },()=>{
    if(!active)return;
    setFounderProfile(null);
    setProfileError('Profil dan hak akses tidak dapat diverifikasi dari database.');
