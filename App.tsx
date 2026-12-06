@@ -6,9 +6,9 @@ import FounderLogin from './FounderLogin';
 import FounderAccessScreen from './FounderAccessScreen';
 import { supabase } from './supabaseClient';
 import type { Session } from '@supabase/supabase-js';
-import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, initialApprovals } from './approvalData';
-import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus } from './approvalData';
-import { createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
+import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, emptyApprovalDetails, initialApprovals } from './approvalData';
+import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest } from './approvalData';
+import { createWorkspaceApprovalRequest, createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
 import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
 type Task={id:string|number,title:string,division:string,priority:string,status:string};
@@ -144,6 +144,26 @@ export default function App(){
   setTaskTitle('');
   setNotice('Tugas ditambahkan pada sesi demo ini.');
  }
+ async function createApprovalRequest(request: NewApprovalRequest){
+  if(supabase&&session?.user){
+   try{
+    const created=await createWorkspaceApprovalRequest(supabase,session.user.id,request);
+    setApprovals(p=>[created,...p]);
+    await refreshWorkspace();
+    setNotice('Permintaan baru berhasil masuk ke antrean persetujuan bersama.');
+   }catch(error){setNotice(error instanceof Error?error.message:'Permintaan tidak dapat dibuat.');throw error;}
+   return;
+  }
+  const createdAt=new Date().toISOString();
+  const created:ApprovalRequest={
+   id:'APR-'+Date.now(),title:request.title,category:request.category,owner:request.owner,
+   status:'Menunggu',risk:request.risk,summary:request.summary,requestedAt:createdAt,
+   details:{...emptyApprovalDetails}
+  };
+  setApprovals(p=>[created,...p]);
+  setApprovalHistory(p=>[{id:'AUD-'+Date.now(),approvalId:created.id,approvalTitle:created.title,action:'Permintaan dibuat (demo)',note:'Permintaan baru dimasukkan ke antrean demo.',actor:'Founder (demo)',createdAt},...p]);
+  setNotice('Permintaan baru ditambahkan ke antrean demo.');
+ }
  async function saveApprovalDetails(id: string, details: ApprovalDetails){
   const request=approvals.find(item=>item.id===id);
   if(!request||request.status!=='Menunggu')return;
@@ -195,7 +215,7 @@ export default function App(){
   {tab==='office'&&<><div className="page-intro"><span className="eyebrow">VIRTUAL HEADQUARTERS · 3D</span><h2>Kantor digital 4G NEXORA GROUP</h2><p>Jelajahi gedung enam lantai, ruang kerja setiap divisi, dan penempatan 15 specialist agents serta 6 shared agents.</p></div><VirtualHeadquarters3D agents={agents} sharedAgents={sharedAgents} selectedFloor={selectedFloor} onSelectFloor={setSelectedFloor}/></>}
   {tab==='agents'&&<><div className="page-intro"><span className="eyebrow">AGENT DIRECTORY</span><h2>15 Specialist Agents</h2><p>Konfigurasi peran dan mandat setiap unit. Semua agent masih berstatus blueprint, belum terhubung ke model AI.</p></div><div className="searchbar"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, divisi, atau peran agent..."/></div><div className="agent-grid">{filtered.map(a=><article className="agent-card" key={a.id}><div className="agent-card-top"><div className="agent-icon"><Bot/></div><span className="tag">BLUEPRINT</span></div><span className="eyebrow">{a.division}</span><h3>{a.name}</h3><b className="agent-role">{a.role}</b><p>{a.mission}</p><div className="capabilities">{a.capabilities.map(c=><span key={c}>{c}</span>)}</div><div className="approval-line"><ShieldCheck size={14}/> {a.approvalRequired.length} kategori perlu approval</div></article>)}</div><section className="panel shared-panel"><div className="panel-head"><div><span className="eyebrow">CROSS-DIVISION</span><h3>Shared Agents</h3></div></div><div className="shared-grid">{sharedAgents.map(s=><div key={s}><CheckCircle2 size={16}/>{s}</div>)}</div></section></>}
   {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>{demoMode?'Daftar demo tersimpan sementara pada browser ini.':'Daftar tugas berasal dari database bersama dan dapat dibuka dari perangkat yang memiliki akses Founder.'}</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{workspaceLoading&&<p className="muted">Memuat tugas...</p>}{workspaceError&&<p className="muted">{workspaceError}</p>}{!workspaceLoading&&tasks.length===0&&<p className="muted">Belum ada tugas. Buat tugas pertama untuk mulai mengisi papan kerja.</p>}{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
-  {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} demoMode={demoMode} loading={workspaceLoading} onSaveDetails={saveApprovalDetails} onDecision={decideApproval}/>}
+  {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} demoMode={demoMode} loading={workspaceLoading} onSaveDetails={saveApprovalDetails} onDecision={decideApproval} onCreateRequest={createApprovalRequest}/>}
   <footer>© 2026 4G NEXORA GROUP <span>FOUNDER-LED · APPROVAL-FIRST · AI-ASSISTED</span></footer>
   </div></main><div className="toast"><span className="toast-dot"/>{notice}</div></div>
 }
