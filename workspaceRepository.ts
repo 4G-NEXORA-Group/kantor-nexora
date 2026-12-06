@@ -156,12 +156,13 @@ function mapAudit(row: DbAudit, approvalsById: Map<string, ApprovalRequest>, fou
   const transition = oldStatus && newStatus && oldStatus !== newStatus
     ? `Status berubah: ${oldStatus} → ${newStatus}`
     : "";
+  const decisionNote = typeof metadata.decision_note === "string" ? metadata.decision_note : "";
   return {
     id: String(row.id),
     approvalId: row.resource_id ?? "",
     approvalTitle: approval?.title ?? "Permintaan persetujuan",
     action: auditActionLabel(row.action),
-    note: transition,
+    note: [transition, decisionNote].filter(Boolean).join(" · "),
     actor: row.actor_id === founderId ? "Founder / CEO" : row.actor_id ? "Anggota / Sistem" : "Sistem",
     createdAt: row.created_at
   };
