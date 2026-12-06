@@ -1,6 +1,6 @@
 # 4G NEXORA GROUP — Virtual Headquarters
 
-Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build mencakup dashboard 2D, kantor virtual 3D enam lantai, direktori 15 specialist agents, 6 shared agents, Task Manager, Approval Center, Founder authentication foundation, dan database Supabase dengan mode demo saat koneksi belum dikonfigurasi.
+Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build mencakup dashboard 2D, kantor virtual 3D enam lantai, direktori 15 specialist agents, 6 shared agents, Task Manager, Approval Center, Founder authentication foundation, database Supabase dengan mode demo saat koneksi belum dikonfigurasi, Agent Control Center, Knowledge Base, dan Executive Reports.
 
 ## Yang tersedia di branch 3D
 
@@ -11,8 +11,11 @@ Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build mencakup dashboard 
 - Direktori agen, pencarian, serta uraian misi dan kemampuan.
 - Task Manager: mode demo browser atau database bersama ketika Supabase dikonfigurasi.
 - Approval Center: membuat permintaan, melengkapi detail, checklist kelengkapan, konfirmasi keputusan, alasan penolakan, filter, dan audit trail lokal (demo) atau server-side (Supabase).
-- Skema Supabase dan migrasi `001_virtual_hq_schema.sql`, `002_auth_and_security.sql`, serta `003_persistent_workspace.sql`.
+- Skema Supabase dan migrasi `001_virtual_hq_schema.sql`, `002_auth_and_security.sql`, serta `003_persistent_workspace.sql`, dan `004_agent_governance_knowledge.sql`.
 - Founder email/password login gate dan verifikasi role dari `profiles` (aktif setelah konfigurasi Supabase).
+- **Build 04 — Agent Control Center:** konfigurasi mandat, tools yang diizinkan, larangan, dan aturan approval bagi 15 specialist agents + 6 shared agents. Runtime tetap nonaktif.
+- **Build 05 — Knowledge Base:** tambah, cari, edit, dan hapus dokumentasi teks internal dengan kategori, tag, serta tautan referensi; penyimpanan Supabase setelah migrasi 004.
+- **Build 06 — Executive Reports:** ringkasan metrik tugas dan approval serta ekspor CSV dari data yang tersedia.
 - RLS + database audit trigger pada `002_auth_and_security.sql`.
 - Panduan setup Supabase di `SUPABASE_SETUP.md`.
 
@@ -60,18 +63,22 @@ npm run preview
 - `ApprovalCenter.tsx` — pembuatan permintaan, checklist, konfirmasi keputusan, dan tampilan audit trail.
 - `approvalData.ts` — tipe data dan contoh data demo.
 - `workspaceRepository.ts` — query database untuk tugas, persetujuan, keputusan, dan riwayat audit.
+- `AgentGovernance.tsx` — konfigurasi dan kontrol tata kelola 21 blueprint agen.
+- `KnowledgeBase.tsx` — dokumentasi internal, pencarian, kategori, tag, dan referensi.
+- `ExecutiveReports.tsx` — laporan metrik operasional dan ekspor CSV.
 - `VirtualHeadquarters3D.tsx` — gedung 3D, enam lantai, penempatan agen, dan detail lantai.
 - `agentRegistry.ts` — blueprint 15 specialist agents dan 6 shared agents.
 - `styles.css` — tema dan layout responsif.
 - `001_virtual_hq_schema.sql` — draft skema inti Supabase.
 - `002_auth_and_security.sql` — migrasi profil, role Founder, RLS, dan trigger audit.
 - `003_persistent_workspace.sql` — field workspace, registry 21 blueprint disabled, dan validasi keputusan server-side.
+- `004_agent_governance_knowledge.sql` — kebijakan konfigurasi agen oleh Founder, audit perubahan, serta tabel Knowledge Base internal.
 - `supabaseClient.ts` / `FounderLogin.tsx` — koneksi browser dan login Founder.
 - `SUPABASE_SETUP.md` — panduan konfigurasi Supabase.
 
 ## Arah implementasi
 
-Tahap berikutnya adalah aktivasi Supabase milik perusahaan dan verifikasi migrasi, kemudian backend task queue, model AI runtime dan orchestrator, worker/scheduler, lalu integrasi eksternal dengan approval-first governance. Aplikasi 24/7 memerlukan hosting dan layanan AI yang terus berjalan; biaya bergantung penyedia dan pemakaian.
+Tahap berikutnya adalah aktivasi Supabase milik perusahaan dan verifikasi migrasi, kemudian backend task queue, model AI runtime dan orchestrator, worker/scheduler, serta integrasi eksternal dengan approval-first governance. Aplikasi 24/7 memerlukan hosting dan layanan AI yang terus berjalan; biaya bergantung penyedia dan pemakaian.
 
 ## Keamanan
 
