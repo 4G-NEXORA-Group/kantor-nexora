@@ -191,3 +191,39 @@
 .approval-field select:focus{border-color:#5eb9af;box-shadow:0 0 0 2px #5eb9af20}
 .approval-request-error{margin-top:10px;padding:9px 11px;border:1px solid #754b46;background:#382625;border-radius:7px;color:#edb2a7;font-size:9px;line-height:1.5}
 @media(max-width:760px){.approval-create-toggle{justify-content:stretch}.approval-create-toggle button{width:100%;justify-content:center}.approval-new-request{padding:12px}}
+
+
+/* Builds 04–06: agent governance, knowledge base, and executive reports */
+.feature-page{display:grid;gap:16px}
+.governance-banner{display:flex;align-items:center;gap:12px;padding:15px 17px;border:1px solid #31536a;border-radius:10px;background:linear-gradient(100deg,#112b3b,#122438);color:#75d6c5}
+.governance-banner div{display:grid;gap:4px;flex:1}.governance-banner b{font-size:11px;color:#d9f1ec}.governance-banner span{font-size:9px;line-height:1.55;color:#9eb7c8}.governance-banner strong{font-size:9px;letter-spacing:1px;color:#a9c9df}
+.governance-layout{display:grid;grid-template-columns:minmax(270px,.82fr) minmax(0,1.5fr);gap:14px;align-items:start}
+.governance-directory,.governance-editor{padding:17px;min-width:0}
+.feature-count{display:grid;place-items:center;min-width:27px;height:27px;padding:0 7px;border-radius:8px;background:#18364b;color:#9bd7de;font-size:10px;font-weight:800}
+.feature-search{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #2a4359;border-radius:8px;background:#091827;color:#8ba5bb}.feature-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#edf4fa;font:inherit;font-size:10px}
+.governance-list{display:grid;gap:5px;margin-top:12px;max-height:660px;overflow:auto}
+.governance-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.governance-item:hover,.governance-item.selected{border-color:#35556d;background:#142a3d}
+.governance-avatar,.knowledge-icon{width:32px;height:32px;display:grid;place-items:center;flex-shrink:0;border-radius:9px;background:#16354a;color:#80d5d0}
+.governance-item-text{display:grid;gap:4px;min-width:0;flex:1}.governance-item-text b{font-size:9px;color:#dce8f2}.governance-item-text small{font-size:8px;color:#829ab0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.governance-state{font-size:7px;letter-spacing:.6px;color:#8fb7cb}
+.governance-editor .panel-head{align-items:flex-start}.governance-editor h3{overflow-wrap:anywhere}.governance-mission{font-size:10px;line-height:1.65;color:#9ab0c3;margin:0 0 14px}
+.feature-field{display:grid;gap:6px;margin:11px 0;color:#a9bdcf;font-size:9px}
+.feature-field input,.feature-field textarea,.feature-field select{width:100%;min-width:0;border:1px solid #2b4359;border-radius:7px;background:#091827;color:#e5eef7;padding:10px 11px;font:inherit;font-size:10px;line-height:1.55;outline:none;resize:vertical}
+.feature-field input:focus,.feature-field textarea:focus,.feature-field select:focus{border-color:#5eb9af;box-shadow:0 0 0 2px #5eb9af20}
+.governance-policy{display:flex;align-items:flex-start;gap:8px;padding:11px;border:1px solid #2a5550;border-radius:8px;background:#102a2a;color:#8bd9c5;font-size:9px;line-height:1.5}.governance-policy svg{flex-shrink:0}
+.feature-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px}.feature-actions .primary,.knowledge-toolbar .primary,.report-toolbar .primary{display:inline-flex;align-items:center;justify-content:center;gap:7px}.feature-actions button:disabled{opacity:.5;cursor:not-allowed}
+.feature-footnote{font-size:8px;line-height:1.5;color:#758da3}.feature-success,.feature-error{padding:10px 12px;border-radius:7px;font-size:9px;line-height:1.55}.feature-success{border:1px solid #2d6759;background:#102c29;color:#90dcc4}.feature-error{border:1px solid #704b4c;background:#352426;color:#ebb0a7}
+.knowledge-toolbar,.report-toolbar{display:flex;align-items:center;gap:10px;justify-content:space-between}.knowledge-toolbar .feature-search{flex:1;max-width:520px}
+.knowledge-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#8fa6b9;font-size:9px}.knowledge-filter select,.report-toolbar select{border:1px solid #2b4359;border-radius:7px;background:#0c1d2c;color:#dce8f2;padding:8px 10px;font:inherit;font-size:9px}
+.knowledge-filter .feature-footnote{margin-left:auto}.knowledge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.knowledge-card{padding:15px;min-width:0}.knowledge-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.knowledge-card h3{font:700 13px Manrope;color:#e3edf7;margin:14px 0 8px;line-height:1.4}.knowledge-card p{font-size:9px;line-height:1.65;color:#95aabd;min-height:74px;white-space:pre-wrap}.knowledge-card>a{display:inline-block;color:#7acdc7;font-size:9px;margin-top:6px;text-decoration:none}
+.knowledge-tags{display:flex;flex-wrap:wrap;gap:5px}.knowledge-tags span{padding:4px 6px;border-radius:5px;background:#142b40;color:#9eb6c9;font-size:8px}
+.knowledge-card-actions{display:flex;align-items:center;gap:7px;padding-top:12px;margin-top:12px;border-top:1px solid #20364a}.knowledge-card-actions small{margin-right:auto;color:#748ba0;font-size:8px}.knowledge-card-actions button{display:grid;place-items:center;width:27px;height:27px;border:1px solid #30485d;border-radius:6px;background:#12283a;color:#a5bdd0;cursor:pointer}
+.knowledge-empty{display:grid;justify-items:center;gap:8px;padding:45px 16px;text-align:center;color:#83a3b9}.knowledge-empty b{font-size:12px;color:#d1dfeb}.knowledge-empty span{font-size:9px}
+.feature-modal-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:#020811cc;backdrop-filter:blur(5px);overflow:auto}.feature-modal{width:min(100%,610px);max-height:min(92vh,900px);overflow:auto;padding:22px;border:1px solid #36536b;border-radius:13px;background:#0d1d2c;box-shadow:0 24px 80px #000a}.feature-modal .panel-head{margin-bottom:14px}.secondary-btn{border:1px solid #34495e;border-radius:7px;background:#142638;color:#a9bdce;padding:9px 12px;font-size:9px}
+.report-toolbar label{display:flex;align-items:center;gap:8px;color:#98aec1;font-size:9px}.report-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.report-panels{display:grid;grid-template-columns:1.3fr 1fr;gap:13px}.report-panels .panel{padding:17px}
+.report-summary{font-size:11px;line-height:1.8;color:#b5c8d8}.attention-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #20364a;font-size:9px;color:#9fb4c5}.attention-row:last-child{border:0}.attention-row b{font-size:14px;color:#dceaf5}
+.report-disclaimer{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;color:#8fb5c8}.report-disclaimer svg{flex-shrink:0;margin-top:2px}.report-disclaimer p{margin:0;font-size:9px;line-height:1.65;color:#9bb0c2}.report-disclaimer b{color:#d8e6ef}
+@media(max-width:980px){.knowledge-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.governance-layout,.report-panels{grid-template-columns:1fr}.governance-list{max-height:300px}.knowledge-toolbar{align-items:stretch;flex-direction:column}.knowledge-toolbar .feature-search{max-width:none}.knowledge-grid{grid-template-columns:1fr}.knowledge-filter .feature-footnote{margin-left:0}.report-toolbar{align-items:flex-start;flex-direction:column}.report-metrics{gap:7px}.report-metrics .stat-card{padding:10px}.report-metrics .stat-card strong{font-size:20px}.governance-banner{align-items:flex-start;flex-wrap:wrap}.governance-banner strong{margin-left:30px}}

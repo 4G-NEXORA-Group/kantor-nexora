@@ -110,3 +110,7 @@ For local development, also allow `http://localhost:5173/**`.
 ## Important boundary
 
 These migrations and the UI provide shared persistent workspace data, but they do not create an AI worker, model provider, WhatsApp integration, automatic publishing/payment execution, or 24/7 scheduler. All 21 agent profiles remain disabled blueprints. Those are separate build phases. Review and test the migrations in a development project before using production data.
+
+
+## Build 04–06: migrasi tambahan
+Setelah migrasi 001–003 selesai, jalankan [004_agent_governance_knowledge.sql](./004_agent_governance_knowledge.sql) di Supabase SQL Editor. Migrasi ini mengaktifkan penyimpanan konfigurasi agen khusus Founder dan Knowledge Base internal. Migrasi ini tidak mengaktifkan runtime AI.
