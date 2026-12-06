@@ -81,7 +81,7 @@ export const initialApprovals: ApprovalRequest[] = [
     risk: "Tinggi",
     summary: "Permintaan contoh untuk mengevaluasi langganan layanan digital yang berpotensi menimbulkan biaya berulang.",
     requestedAt: "2026-12-05T09:05:00+07:00",
-    details: { ...emptyDetails }
+    details: { ...emptyApprovalDetails }
   }
 ];
 
