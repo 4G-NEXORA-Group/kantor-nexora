@@ -31,8 +31,10 @@ In the Supabase project, open **SQL Editor** and run the files in this order:
 1. `001_virtual_hq_schema.sql`
 2. `002_auth_and_security.sql`
 3. `003_persistent_workspace.sql`
+4. `004_agent_governance_knowledge.sql`
+5. `005_private_team_chat.sql`
 
-Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database.
+Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime.
 
 ## 3. Create the Founder account
 
@@ -98,6 +100,7 @@ For local development, also allow `http://localhost:5173/**`.
 4. Confirm that approval is blocked until all required information is complete.
 5. Record a decision and confirm that the database audit history updates.
 6. Open the same site in another browser/device and sign in with the same Founder account; the records should be available there too.
+7. Open Team Chat, send a test message in the Kantor Pusat room, and verify it remains after refresh. Test from another authorized Founder session to verify cross-device persistence and realtime updates.
 
 ## 7. Verify authentication
 
@@ -109,8 +112,12 @@ For local development, also allow `http://localhost:5173/**`.
 
 ## Important boundary
 
-These migrations and the UI provide shared persistent workspace data, but they do not create an AI worker, model provider, WhatsApp integration, automatic publishing/payment execution, or 24/7 scheduler. All 21 agent profiles remain disabled blueprints. Those are separate build phases. Review and test the migrations in a development project before using production data.
+These migrations and the UI provide shared persistent workspace data and a Founder-controlled internal chat, but they do not create an AI worker, model provider, agent auto-replies, WhatsApp integration, automatic publishing/payment execution, or 24/7 scheduler. All 21 agent profiles remain disabled blueprints. Those are separate build phases. Review and test the migrations in a development project before using production data.
 
 
 ## Build 04–06: migrasi tambahan
 Setelah migrasi 001–003 selesai, jalankan [004_agent_governance_knowledge.sql](./004_agent_governance_knowledge.sql) di Supabase SQL Editor. Migrasi ini mengaktifkan penyimpanan konfigurasi agen khusus Founder dan Knowledge Base internal. Migrasi ini tidak mengaktifkan runtime AI.
+
+
+## Build 07 — NEXORA Team Chat
+Apply `005_private_team_chat.sql` after migrations 001–004. It creates seven private internal rooms and the message table. Only Founder accounts can read and send Founder messages in the current release. Realtime broadcasts newly inserted messages after Supabase Realtime is enabled for `chat_messages`. The database blocks authenticated client attempts to impersonate an agent; future agent messages must originate from a trusted server-side service.
