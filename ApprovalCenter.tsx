@@ -68,6 +68,7 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
   const [decisionNote, setDecisionNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState(\"\");
   const [createOpen, setCreateOpen] = useState(false);
   const [createDraft, setCreateDraft] = useState<NewApprovalRequest>({title:"",category:"Publikasi eksternal",owner:"4G Central AI",summary:"",risk:"Tinggi"});
   const approveDecision: Decision = demoMode ? "Disetujui (simulasi)" : "Disetujui";
@@ -100,8 +101,10 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
 
   async function saveDetails(item: ApprovalRequest) {
     if (!draft || saving) return;
+    setActionError("");
     setSaving(true);
     try { await onSaveDetails(item.id, draft); }
+    catch (error) { setActionError(error instanceof Error ? error.message : "Detail tidak dapat disimpan."); }
     finally { setSaving(false); }
   }
 
@@ -121,10 +124,13 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
   async function submitNewRequest() {
     if(saving || !createDraft.title.trim() || !createDraft.owner.trim() || !createDraft.summary.trim()) return;
     setSaving(true);
+    setActionError("");
     try {
       await onCreateRequest({...createDraft,title:createDraft.title.trim(),owner:createDraft.owner.trim(),summary:createDraft.summary.trim()});
       setCreateDraft({title:"",category:"Publikasi eksternal",owner:"4G Central AI",summary:"",risk:"Tinggi"});
       setCreateOpen(false);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Permintaan baru tidak dapat dibuat.");
     } finally { setSaving(false); }
   }
 
@@ -132,11 +138,14 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
     if (!decision || !confirmed || saving) return;
     if (decision.value.startsWith("Ditolak") && decisionNote.trim().length < 10) return;
     setSaving(true);
+    setActionError("");
     try {
       await onDecision(decision.id, decision.value, decisionNote.trim());
       closeDecision();
       setExpandedId(null);
       setDraft(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Keputusan tidak dapat dicatat.");
     } finally { setSaving(false); }
   }
 
@@ -166,6 +175,7 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
         <div><span className="eyebrow">REVIEW QUEUE</span><h3>Permintaan persetujuan</h3></div>
         <input className="approval-search" aria-label="Cari permintaan" value={search} onChange={event => setSearch(event.target.value)} placeholder="Cari permintaan..."/>
       </div>
+      {actionError && <div className="approval-request-error" role="alert">{actionError}</div>}
       <div className="approval-filters" role="tablist" aria-label="Filter permintaan">
         {(["Semua", "Menunggu", "Diputuskan"] as const).map(value =>
           <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{value}</button>
