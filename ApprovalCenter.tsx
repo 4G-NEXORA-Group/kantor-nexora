@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle, Check, CheckCircle2, Clock3, ExternalLink, FileCheck2,
-  History, Info, LockKeyhole, Save, ShieldCheck, X, XCircle
+  History, Info, LockKeyhole, Plus, Save, ShieldCheck, X, XCircle
 } from "lucide-react";
 import type {
-  ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus
+  ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest
 } from "./approvalData";
 
 type Decision = "Disetujui" | "Ditolak" | "Disetujui (simulasi)" | "Ditolak (simulasi)";
@@ -16,6 +16,7 @@ type Props = {
   loading?: boolean;
   onSaveDetails: (id: string, details: ApprovalDetails) => void | Promise<void>;
   onDecision: (id: string, decision: Decision, note: string) => void | Promise<void>;
+  onCreateRequest: (request: NewApprovalRequest) => void | Promise<void>;
 };
 
 function validHttpUrl(value: string) {
@@ -58,7 +59,7 @@ function formatDate(value: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function ApprovalCenter({ approvals, history, demoMode, loading = false, onSaveDetails, onDecision }: Props) {
+export default function ApprovalCenter({ approvals, history, demoMode, loading = false, onSaveDetails, onDecision, onCreateRequest }: Props) {
   const [filter, setFilter] = useState<"Semua" | "Menunggu" | "Diputuskan">("Semua");
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -67,6 +68,8 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
   const [decisionNote, setDecisionNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createDraft, setCreateDraft] = useState<NewApprovalRequest>({title:"",category:"Publikasi eksternal",owner:"4G Central AI",summary:"",risk:"Tinggi"});
   const approveDecision: Decision = demoMode ? "Disetujui (simulasi)" : "Disetujui";
   const rejectDecision: Decision = demoMode ? "Ditolak (simulasi)" : "Ditolak";
 
@@ -115,6 +118,16 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
     setConfirmed(false);
   }
 
+  async function submitNewRequest() {
+    if(saving || !createDraft.title.trim() || !createDraft.owner.trim() || !createDraft.summary.trim()) return;
+    setSaving(true);
+    try {
+      await onCreateRequest({...createDraft,title:createDraft.title.trim(),owner:createDraft.owner.trim(),summary:createDraft.summary.trim()});
+      setCreateDraft({title:"",category:"Publikasi eksternal",owner:"4G Central AI",summary:"",risk:"Tinggi"});
+      setCreateOpen(false);
+    } finally { setSaving(false); }
+  }
+
   async function submitDecision() {
     if (!decision || !confirmed || saving) return;
     if (decision.value.startsWith("Ditolak") && decisionNote.trim().length < 10) return;
@@ -158,6 +171,38 @@ export default function ApprovalCenter({ approvals, history, demoMode, loading =
           <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{value}</button>
         )}
       </div>
+      <div className="approval-create-toggle">
+        <button className="approval-save-btn" onClick={()=>setCreateOpen(value=>!value)}><Plus size={14}/>{createOpen?"Tutup formulir":"Ajukan permintaan persetujuan"}</button>
+      </div>
+      {createOpen && <div className="approval-new-request">
+        <div><span className="eyebrow">NEW APPROVAL REQUEST</span><h4>Buat permintaan untuk ditinjau Founder</h4></div>
+        <p className="approval-helper">Permintaan baru akan masuk dengan status Menunggu. Keputusan belum menjalankan publikasi, pembelian, atau tindakan eksternal.</p>
+        <div className="approval-form-grid">
+          <label className="approval-field approval-field-wide">Judul permintaan
+            <input value={createDraft.title} onChange={event=>setCreateDraft(p=>({...p,title:event.target.value}))} placeholder="Contoh: Publikasi pengumuman perusahaan"/>
+          </label>
+          <label className="approval-field">Jenis permintaan
+            <select value={createDraft.category} onChange={event=>setCreateDraft(p=>({...p,category:event.target.value as NewApprovalRequest["category"]}))}>
+              <option value="Publikasi eksternal">Publikasi eksternal</option>
+              <option value="Pengeluaran">Pengeluaran / layanan berbayar</option>
+            </select>
+          </label>
+          <label className="approval-field">Pemohon / divisi
+            <input value={createDraft.owner} onChange={event=>setCreateDraft(p=>({...p,owner:event.target.value}))} placeholder="Nama agent atau divisi"/>
+          </label>
+          <label className="approval-field">Tingkat risiko
+            <select value={createDraft.risk} onChange={event=>setCreateDraft(p=>({...p,risk:event.target.value as NewApprovalRequest["risk"]}))}>
+              <option value="Sedang">Sedang</option><option value="Tinggi">Tinggi</option>
+            </select>
+          </label>
+          <label className="approval-field approval-field-wide">Tujuan dan ringkasan permintaan
+            <textarea value={createDraft.summary} onChange={event=>setCreateDraft(p=>({...p,summary:event.target.value}))} placeholder="Jelaskan alasan, hasil yang diharapkan, dan konteks permintaan..."/>
+          </label>
+        </div>
+        <div className="approval-detail-actions">
+          <button className="approval-save-btn" disabled={saving||!createDraft.title.trim()||!createDraft.owner.trim()||!createDraft.summary.trim()} onClick={()=>void submitNewRequest()}><Plus size={14}/>{saving?"Menyimpan...":"Masukkan ke antrean"}</button>
+        </div>
+      </div>}
 
       {loading && <div className="approval-empty"><Clock3 size={18}/><span>Memuat data persetujuan dari database...</span></div>}
       {!loading && filtered.length === 0 && <div className="approval-empty"><Info size={18}/><span>Tidak ada permintaan yang cocok dengan filter ini.</span></div>}
