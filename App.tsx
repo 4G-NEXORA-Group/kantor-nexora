@@ -2,11 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { agents, sharedAgents } from './agentRegistry';
 import VirtualHeadquarters3D from './VirtualHeadquarters3D';
 import ApprovalCenter from './ApprovalCenter';
+import FounderLogin from './FounderLogin';
+import FounderAccessScreen from './FounderAccessScreen';
+import { supabase } from './supabaseClient';
+import type { Session } from '@supabase/supabase-js';
 import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, initialApprovals } from './approvalData';
 import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus } from './approvalData';
-import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, Plus, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, Plus, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
 type Task={id:number,title:string,division:string,priority:string,status:string};
+type FounderProfile={id:string;display_name:string;role:'founder'|'admin'|'operator'|'viewer'};
 const initialTasks:Task[]=[
 {id:1,title:'Susun spesifikasi teknis Virtual Headquarters',division:'4G AI Systems',priority:'Tinggi',status:'Berjalan'},
 {id:2,title:'Siapkan struktur layanan dan proposal website',division:'4G Web Studio AI',priority:'Sedang',status:'Menunggu'},
@@ -37,6 +42,55 @@ function approvalIsComplete(request: ApprovalRequest) {
 }
 
 export default function App(){
+ const [session,setSession]=useState<Session|null>(null);
+ const [authReady,setAuthReady]=useState(!supabase);
+ const [founderProfile,setFounderProfile]=useState<FounderProfile|null>(null);
+ const [profileLoading,setProfileLoading]=useState(false);
+ const [profileError,setProfileError]=useState<string|null>(null);
+ useEffect(()=>{
+  if(!supabase){setAuthReady(true);return;}
+  let active=true;
+  supabase.auth.getSession().then(({data,error})=>{
+   if(!active)return;
+   setSession(data.session);
+   setAuthReady(true);
+  },()=>{
+   if(!active)return;
+   setAuthReady(true);
+  });
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{
+   if(!active)return;
+   setSession(nextSession);
+   if(!nextSession){setFounderProfile(null);setProfileError(null);setProfileLoading(false);}
+  });
+  return ()=>{active=false;subscription.unsubscribe();};
+ },[]);
+ useEffect(()=>{
+  if(!supabase||!session?.user){setFounderProfile(null);setProfileLoading(false);return;}
+  let active=true;
+  setProfileLoading(true);
+  supabase.from('profiles').select('id, display_name, role').eq('id',session.user.id).maybeSingle().then(({data,error})=>{
+   if(!active)return;
+   setFounderProfile(data as FounderProfile|null);
+   setProfileError(error?.message??null);
+   setProfileLoading(false);
+  },()=>{
+   if(!active)return;
+   setFounderProfile(null);
+   setProfileError('Profil dan hak akses tidak dapat diverifikasi dari database.');
+   setProfileLoading(false);
+  });
+  return ()=>{active=false;};
+ },[session?.user?.id]);
+ async function signInFounder(email:string,password:string):Promise<string|null>{
+  if(!supabase)return 'Konfigurasi Supabase belum tersedia.';
+  const {error}=await supabase.auth.signInWithPassword({email,password});
+  return error?.message??null;
+ }
+ async function signOutFounder(){
+  if(supabase)await supabase.auth.signOut();
+ }
+ const founderAuthenticated=Boolean(supabase&&session?.user&&founderProfile?.role==='founder');
  const [tab,setTab]=useState('overview'); const [query,setQuery]=useState(''); const [selectedFloor,setSelectedFloor]=useState(1);
  const [tasks,setTasks]=useState(initialTasks);
  const [approvals,setApprovals]=useState<ApprovalRequest[]>(()=>loadStoredArray(APPROVALS_STORAGE_KEY, initialApprovals));
@@ -46,6 +100,12 @@ export default function App(){
  useEffect(()=>{try{window.localStorage.setItem(APPROVALS_STORAGE_KEY,JSON.stringify(approvals));}catch{setNotice('Penyimpanan browser tidak tersedia; perubahan approval hanya sementara.');}},[approvals]);
  useEffect(()=>{try{window.localStorage.setItem(APPROVAL_AUDIT_STORAGE_KEY,JSON.stringify(approvalHistory));}catch{setNotice('Riwayat audit tidak dapat disimpan pada browser ini.');}},[approvalHistory]);
  const filtered=useMemo(()=>agents.filter(a=>(a.name+' '+a.division+' '+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
+ if(supabase){
+  if(!authReady)return <FounderAccessScreen title="Memeriksa sesi Founder" message="Menghubungkan ke layanan autentikasi dan memvalidasi sesi." loading/>;
+  if(!session)return <FounderLogin onSubmit={signInFounder}/>;
+  if(profileLoading)return <FounderAccessScreen title="Memeriksa hak akses" message="Akun terautentikasi. Sistem sedang memeriksa role Founder pada database." loading email={session.user.email}/>;
+  if(profileError||!founderProfile||founderProfile.role!=='founder')return <FounderAccessScreen title="Akses Founder belum diberikan" message={profileError||"Akun ini berhasil masuk, tetapi belum memiliki role Founder pada database. Minta administrator proyek menetapkan role Founder untuk akun yang benar."} email={session.user.email} onSignOut={signOutFounder}/>;
+ }
  const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck]];
  function addTask(){if(!taskTitle.trim())return;setTasks(p=>[{id:Date.now(),title:taskTitle.trim(),division:taskDivision,priority:'Sedang',status:'Menunggu'},...p]);setTaskTitle('');setNotice('Tugas ditambahkan pada sesi demo ini.');}
  function saveApprovalDetails(id: string, details: ApprovalDetails){
@@ -71,7 +131,7 @@ export default function App(){
    <span className="eyebrow nav-label">MANAGEMENT</span><nav>{nav.map(([id,label,Icon]:any)=><button key={id as string} className={tab===id?'nav-item active':'nav-item'} onClick={()=>setTab(id as string)}><Icon size={18}/>{label as string}{id==='approvals'&&approvals.filter(a=>a.status==='Menunggu').length>0&&<em>{approvals.filter(a=>a.status==='Menunggu').length}</em>}</button>)}</nav>
    <div className="sidebar-bottom"><div className="security-note"><LockKeyhole size={17}/><div><b>Approval-first mode</b><small>Agent tidak boleh menjalankan tindakan sensitif tanpa persetujuan Founder.</small></div></div><div className="profile"><div className="avatar">FR</div><div><b>Founder / CEO</b><small>4G NEXORA GROUP</small></div></div></div>
   </aside>
-  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> DEMO MODE</span><button className="icon-btn" title="Command"><Command size={18}/></button><div className="avatar">FR</div></div></header>
+  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> {founderAuthenticated?'FOUNDER SECURE SESSION':'DEMO MODE'}</span><button className="icon-btn" title="Command"><Command size={18}/></button>{founderAuthenticated&&<><span className="auth-user-label">{founderProfile?.display_name||session?.user.email}</span><button className="auth-logout" onClick={signOutFounder} title="Keluar"><LogOut size={15}/> Keluar</button></>}<div className="avatar">FR</div></div></header>
   <div className="content">
   {tab==='overview'&&<><section className="hero"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14}/> AI-POWERED BUSINESS ECOSYSTEM</span><h2>Satu pusat kendali.<br/><i>Seluruh bisnis 4G.</i></h2><p>Kelola divisi, pantau pekerjaan, dan kendalikan persetujuan dari satu Virtual Headquarters.</p><button className="primary" onClick={()=>setTab('office')}>Jelajahi Kantor 3D <ArrowUpRight size={16}/></button></div><div className="hero-orbit"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">4G<span>AI</span></div><div className="orbit-node node-a"><Bot/></div><div className="orbit-node node-b"><Activity/></div><div className="orbit-node node-c"><ShieldCheck/></div></div></section>
    <div className="stat-grid"><Stat icon={<Bot/>} label="Specialist Agents" value="15" sub="Blueprint terdaftar"/><Stat icon={<Users/>} label="Shared Agents" value="06" sub="Peran lintas divisi"/><Stat icon={<ClipboardList/>} label="Active Tasks" value={String(tasks.length).padStart(2,'0')} sub="Data demo lokal"/><Stat icon={<ShieldCheck/>} label="Pending Approvals" value={String(approvals.filter(a=>a.status==='Menunggu').length).padStart(2,'0')} sub="Menunggu Founder"/></div>

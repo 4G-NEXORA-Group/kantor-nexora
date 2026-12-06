@@ -145,3 +145,40 @@
  .approval-detail-actions button{flex:1}
  .approval-modal{padding:20px}
 }
+
+/* Founder authentication and restricted access */
+.founder-auth-shell{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#18334e 0%,transparent 52%),#07111f}
+.founder-auth-card{width:min(100%,470px);padding:34px;border:1px solid #2a455d;border-radius:18px;background:linear-gradient(145deg,#0e2030,#0a1724);box-shadow:0 24px 80px #0008}
+.founder-auth-brand{display:flex;align-items:center;gap:11px;margin-bottom:36px}
+.founder-auth-mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#68e0d0,#5b8ef5);display:grid;place-items:center;color:#07111f;font:900 17px Manrope}
+.founder-auth-brand b,.founder-auth-brand small{display:block}
+.founder-auth-brand b{font:800 12px Manrope;letter-spacing:1px;color:#f0f5fa}
+.founder-auth-brand small{font-size:8px;letter-spacing:1.2px;color:#829bb1;margin-top:4px}
+.founder-auth-icon{width:48px;height:48px;border-radius:14px;background:#163447;color:#79ddcf;display:grid;place-items:center;margin-bottom:19px;border:1px solid #285469}
+.founder-auth-card h1{font:800 25px Manrope;color:#f0f5fb;line-height:1.2;margin:9px 0}
+.founder-auth-description{font-size:11px;color:#91a7bb;line-height:1.7;margin:10px 0 23px}
+.founder-auth-form{display:grid;gap:15px}
+.founder-auth-form>label{display:grid;gap:7px;font-size:10px;color:#b6c6d5}
+.founder-auth-form input,.founder-password-field input{width:100%;min-width:0;padding:12px 13px;border:1px solid #2b455c;border-radius:8px;background:#091725;color:#eaf2f9;font:inherit;font-size:11px;outline:none}
+.founder-auth-form input:focus,.founder-password-field input:focus{border-color:#60bdb1;box-shadow:0 0 0 2px #60bdb122}
+.founder-password-field{display:flex;align-items:center;position:relative}
+.founder-password-field input{padding-right:43px}
+.founder-password-field button{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#8da4b9;padding:6px;display:grid;place-items:center}
+.founder-auth-submit{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 15px;border:1px solid #4e9b90;border-radius:8px;background:linear-gradient(100deg,#23675e,#254f73);color:#e8fff8;font-size:11px;font-weight:700;margin-top:3px}
+.founder-auth-submit:disabled{opacity:.5;cursor:not-allowed}
+.founder-auth-error{padding:10px 12px;background:#3a2428;border:1px solid #74424a;border-radius:7px;color:#f0b2b4;font-size:9px;line-height:1.6}
+.founder-auth-assurance{display:flex;align-items:flex-start;gap:8px;padding:12px;border:1px solid #2a4a4b;background:#102b2b;border-radius:8px;color:#80d6c5;font-size:9px;line-height:1.6;margin-top:19px}
+.founder-auth-assurance svg{flex-shrink:0;margin-top:1px}
+.founder-auth-help{display:block;color:#71899f;font-size:8px;line-height:1.5;margin-top:17px;text-align:center}
+.founder-access-card{max-width:480px}
+.founder-access-email{padding:10px 12px;margin:12px 0 16px;border:1px solid #29445a;border-radius:8px;background:#0b1a28;color:#c4d6e5;font-size:10px}
+.founder-auth-card .founder-auth-submit{margin-top:16px}
+.auth-user-label{max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9db2c6;font-size:9px}
+.auth-logout{display:flex;align-items:center;gap:6px;border:1px solid #31495f;border-radius:7px;background:#102234;color:#a9c0d4;padding:7px 9px;font-size:9px}
+@media(max-width:760px){
+ .founder-auth-card{padding:24px 20px}
+ .founder-auth-brand{margin-bottom:29px}
+ .founder-auth-card h1{font-size:22px}
+ .auth-user-label{display:none}
+ .auth-logout{font-size:0;padding:8px}
+}

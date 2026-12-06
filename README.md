@@ -12,13 +12,16 @@ Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build saat ini mencakup d
 - Task Manager dalam mode demo browser.
 - Approval Center dengan detail permintaan, checklist kelengkapan, penguncian persetujuan untuk permintaan yang belum lengkap, konfirmasi keputusan dua tahap, alasan penolakan, filter, dan riwayat audit lokal.
 - Draft skema Supabase di `001_virtual_hq_schema.sql`.
+- Founder email/password login gate dan verifikasi role dari `profiles` (aktif setelah konfigurasi Supabase).
+- RLS + database audit trigger pada `002_auth_and_security.sql`.
+- Panduan setup Supabase di `SUPABASE_SETUP.md`.
 
 ## Status yang perlu dipahami
 
 Aplikasi ini masih **prototype frontend / blueprint**, belum sistem operasional produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan, bukan berarti agen sedang bekerja. Data tugas masih berupa state sesi browser. Data Approval Center dan riwayatnya disimpan secara lokal pada browser yang digunakan; tidak tersinkron ke perangkat lain, tidak memiliki autentikasi Founder, dan belum dijalankan oleh backend.
 
 Belum tersedia:
-- Login Founder dan kontrol akses produksi.
+- Supabase Auth login gate tersedia, tetapi kredensial dan proyek Supabase perusahaan belum dikonfigurasi.
 - Database Supabase yang sudah dihubungkan dan dimigrasikan.
 - Runtime/orchestrator model AI dan worker latar belakang.
 - Scheduler mandiri, task queue persisten, memori agen, dan audit trail aktif.
@@ -58,7 +61,10 @@ npm run preview
 - `VirtualHeadquarters3D.tsx` — gedung 3D, enam lantai, penempatan agen, dan detail lantai.
 - `agentRegistry.ts` — blueprint 15 specialist agents dan 6 shared agents.
 - `styles.css` — tema dan layout responsif.
-- `001_virtual_hq_schema.sql` — draft skema Supabase.
+- `001_virtual_hq_schema.sql` — draft skema inti Supabase.
+- `002_auth_and_security.sql` — migrasi profil, role Founder, RLS, dan trigger audit.
+- `supabaseClient.ts` / `FounderLogin.tsx` — koneksi browser dan login Founder.
+- `SUPABASE_SETUP.md` — panduan konfigurasi Supabase.
 
 ## Arah implementasi
 
