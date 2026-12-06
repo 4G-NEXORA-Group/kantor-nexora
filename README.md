@@ -1,6 +1,6 @@
 # 4G NEXORA GROUP — Virtual Headquarters
 
-Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build saat ini mencakup dashboard 2D, kantor virtual 3D enam lantai, direktori 15 specialist agents, 6 shared agents, pengelolaan tugas demo, pusat persetujuan, dan draft skema Supabase.
+Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build mencakup dashboard 2D, kantor virtual 3D enam lantai, direktori 15 specialist agents, 6 shared agents, Task Manager, Approval Center, Founder authentication foundation, dan database Supabase dengan mode demo saat koneksi belum dikonfigurasi.
 
 ## Yang tersedia di branch 3D
 
@@ -9,19 +9,20 @@ Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build saat ini mencakup d
 - Pemilihan lantai dan panel rincian divisi/agen.
 - Penempatan 15 specialist agents dan 6 shared agents pada lantai berdasarkan divisi.
 - Direktori agen, pencarian, serta uraian misi dan kemampuan.
-- Task Manager dalam mode demo browser.
-- Approval Center dengan detail permintaan, checklist kelengkapan, penguncian persetujuan untuk permintaan yang belum lengkap, konfirmasi keputusan dua tahap, alasan penolakan, filter, dan riwayat audit lokal.
-- Draft skema Supabase di `001_virtual_hq_schema.sql`.
+- Task Manager: mode demo browser atau database bersama ketika Supabase dikonfigurasi.
+- Approval Center: membuat permintaan, melengkapi detail, checklist kelengkapan, konfirmasi keputusan, alasan penolakan, filter, dan audit trail lokal (demo) atau server-side (Supabase).
+- Skema Supabase dan migrasi `001_virtual_hq_schema.sql`, `002_auth_and_security.sql`, serta `003_persistent_workspace.sql`.
 - Founder email/password login gate dan verifikasi role dari `profiles` (aktif setelah konfigurasi Supabase).
 - RLS + database audit trigger pada `002_auth_and_security.sql`.
 - Panduan setup Supabase di `SUPABASE_SETUP.md`.
 
 ## Status yang perlu dipahami
 
-Aplikasi ini masih **prototype frontend / blueprint**, belum sistem operasional produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan, bukan berarti agen sedang bekerja. Data tugas masih berupa state sesi browser. Data Approval Center dan riwayatnya disimpan secara lokal pada browser yang digunakan; tidak tersinkron ke perangkat lain, tidak memiliki autentikasi Founder, dan belum dijalankan oleh backend.
+Aplikasi ini masih **fondasi workspace / prototype**, belum sistem otonom produksi. Status agen "BLUEPRINT" berarti peran sudah didefinisikan dan disimpan sebagai registry, bukan berarti agen sedang bekerja. Saat proyek Supabase dikonfigurasi dan migrasi 001–003 diterapkan, tugas, permintaan, detail, keputusan, dan audit history disimpan di database bersama; saat koneksi belum diaktifkan, website tetap menggunakan demo browser.
 
 Belum tersedia:
 - Supabase Auth login gate tersedia, tetapi kredensial dan proyek Supabase perusahaan belum dikonfigurasi.
+- Integrasi persistent workspace tersedia di kode, tetapi belum aktif sampai database/migrasi dan GitHub repository variables disiapkan.
 - Database Supabase yang sudah dihubungkan dan dimigrasikan.
 - Runtime/orchestrator model AI dan worker latar belakang.
 - Scheduler mandiri, task queue persisten, memori agen, dan audit trail aktif.
@@ -55,20 +56,22 @@ npm run preview
 
 ## Peta file utama
 
-- `App.tsx` — shell dashboard, navigasi, dan penyimpanan lokal demo.
-- `ApprovalCenter.tsx` — pemeriksaan permintaan, checklist, konfirmasi keputusan, dan tampilan audit trail.
-- `approvalData.ts` — tipe data, contoh permintaan, dan kunci penyimpanan Approval Center.
+- `App.tsx` — shell dashboard, Founder gate, dan sinkronisasi workspace.
+- `ApprovalCenter.tsx` — pembuatan permintaan, checklist, konfirmasi keputusan, dan tampilan audit trail.
+- `approvalData.ts` — tipe data dan contoh data demo.
+- `workspaceRepository.ts` — query database untuk tugas, persetujuan, keputusan, dan riwayat audit.
 - `VirtualHeadquarters3D.tsx` — gedung 3D, enam lantai, penempatan agen, dan detail lantai.
 - `agentRegistry.ts` — blueprint 15 specialist agents dan 6 shared agents.
 - `styles.css` — tema dan layout responsif.
 - `001_virtual_hq_schema.sql` — draft skema inti Supabase.
 - `002_auth_and_security.sql` — migrasi profil, role Founder, RLS, dan trigger audit.
+- `003_persistent_workspace.sql` — field workspace, registry 21 blueprint disabled, dan validasi keputusan server-side.
 - `supabaseClient.ts` / `FounderLogin.tsx` — koneksi browser dan login Founder.
 - `SUPABASE_SETUP.md` — panduan konfigurasi Supabase.
 
 ## Arah implementasi
 
-Tahap berikutnya adalah autentikasi Founder, database dan audit log, backend task queue, model AI runtime dan orchestrator, worker/scheduler, lalu integrasi eksternal dengan approval-first governance. Aplikasi 24/7 memerlukan hosting dan layanan AI yang terus berjalan; biaya bergantung penyedia dan pemakaian.
+Tahap berikutnya adalah aktivasi Supabase milik perusahaan dan verifikasi migrasi, kemudian backend task queue, model AI runtime dan orchestrator, worker/scheduler, lalu integrasi eksternal dengan approval-first governance. Aplikasi 24/7 memerlukan hosting dan layanan AI yang terus berjalan; biaya bergantung penyedia dan pemakaian.
 
 ## Keamanan
 
