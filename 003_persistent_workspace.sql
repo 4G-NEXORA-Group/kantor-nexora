@@ -74,6 +74,95 @@ create trigger approvals_set_updated_at
 before update on public.approvals
 for each row execute function public.set_updated_at();
 
+-- Re-apply the decision policy so decided records cannot be edited a second time.
+drop policy if exists "founder decides approvals" on public.approvals;
+create policy "founder decides approvals" on public.approvals
+for update to authenticated
+using (
+  public.current_member_role() = 'founder'
+  and status = 'pending'
+)
+with check (public.current_member_role() = 'founder');
+
+-- Enforce the approval checklist on the database, not just in the browser UI.
+create or replace function public.validate_approval_update()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+declare
+  detail jsonb;
+  amount_text text;
+begin
+  if old.status <> 'pending' then
+    raise exception 'This approval request has already been decided.';
+  end if;
+
+  if new.status = 'approved' then
+    detail := coalesce(new.details, '{}'::jsonb);
+
+    if new.category = 'Publikasi eksternal' then
+      if coalesce(detail ->> 'draftUrl', '') !~* '^https?://' then
+        raise exception 'A valid content draft URL is required before approval.';
+      end if;
+      if length(trim(coalesce(detail ->> 'channel', ''))) = 0 then
+        raise exception 'A publication channel is required before approval.';
+      end if;
+      if length(trim(coalesce(detail ->> 'targetAudience', ''))) = 0 then
+        raise exception 'A target audience is required before approval.';
+      end if;
+      if length(trim(coalesce(detail ->> 'plannedPublishAt', ''))) = 0 then
+        raise exception 'A planned publication date is required before approval.';
+      end if;
+      if coalesce(detail ->> 'rightsConfirmed', 'false') <> 'true' then
+        raise exception 'Asset usage rights must be confirmed before approval.';
+      end if;
+    elsif new.category = 'Pengeluaran' then
+      if length(trim(coalesce(detail ->> 'provider', ''))) = 0 then
+        raise exception 'A service provider is required before approval.';
+      end if;
+      amount_text := regexp_replace(coalesce(detail ->> 'budgetAmount', ''), '[^0-9]', '', 'g');
+      if amount_text = '' or amount_text::numeric <= 0 then
+        raise exception 'A positive service cost is required before approval.';
+      end if;
+      if length(trim(coalesce(detail ->> 'billingCycle', ''))) = 0 then
+        raise exception 'A billing period is required before approval.';
+      end if;
+      if length(trim(coalesce(detail ->> 'purpose', ''))) = 0 then
+        raise exception 'A business purpose is required before approval.';
+      end if;
+      if coalesce(detail ->> 'quotationUrl', '') !~* '^https?://' then
+        raise exception 'A valid price quotation URL is required before approval.';
+      end if;
+    else
+      raise exception 'Unknown approval category.';
+    end if;
+  elsif new.status = 'rejected' then
+    if length(trim(coalesce(new.decision_note, ''))) < 10 then
+      raise exception 'A rejection reason of at least 10 characters is required.';
+    end if;
+  elsif new.status not in ('pending', 'withdrawn') then
+    raise exception 'Unsupported approval status transition.';
+  end if;
+
+  if new.status in ('approved', 'rejected') then
+    if new.decided_by is distinct from auth.uid() then
+      raise exception 'Decision actor must match the signed-in Founder.';
+    end if;
+    if new.decided_at is null then
+      raise exception 'A decision timestamp is required.';
+    end if;
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists approvals_validate_decision on public.approvals;
+create trigger approvals_validate_decision
+before update on public.approvals
+for each row execute function public.validate_approval_update();
+
 commit;
 
 -- All seeded agent_registry entries remain enabled = false.
