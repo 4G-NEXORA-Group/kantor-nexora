@@ -135,6 +135,8 @@ create policy "founder reads audit logs" on public.audit_logs
 for select to authenticated
 using (public.current_member_role() = 'founder');
 
+revoke all on public.profiles, public.org_units, public.agent_registry, public.tasks, public.approvals, public.audit_logs from anon, authenticated;
+revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles, public.org_units, public.agent_registry to authenticated;
 grant select, insert, update, delete on public.tasks to authenticated;
 grant select, insert, update on public.approvals to authenticated;
