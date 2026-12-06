@@ -1,6 +1,6 @@
 # 4G NEXORA GROUP — Implementation Status
 
-## Build saat ini: 06 — Governance, Knowledge Base, dan Executive Reports
+## Build saat ini: 07 — NEXORA Team Chat
 
 ### Build 04 — Agent Control Center
 - Konsol tata kelola untuk 15 specialist agents dan 6 shared agents.
@@ -18,6 +18,16 @@
 - Ringkasan jumlah tugas, status tugas, antrean approval, keputusan, dan rasio penyelesaian approval.
 - Ekspor CSV berisi metrik, daftar tugas, dan daftar permintaan approval.
 - Laporan bersifat rule-based dari data yang tercatat; filter tanggal aktual dan analisis AI belum diterapkan.
+
+### Build 07 — NEXORA Team Chat
+- Satu ruang Kantor Pusat dan enam ruang per divisi: Central Command, Digital Studio, Technology & Systems, Commercial & Sales, Business Ventures, serta Knowledge & Intelligence.
+- Antarmuka grup percakapan dengan daftar ruang, roster 21 profil agen, penanda hari/waktu, bubble Founder, dan composer.
+- Pesan demo tersimpan di localStorage browser yang digunakan; tidak tersinkron lintas perangkat.
+- Mode Supabase menyimpan pesan di PostgreSQL dan mendengarkan pesan baru melalui Supabase Realtime setelah migrasi 005.
+- RLS membatasi ruang dan riwayat pesan hanya untuk role Founder pada fase ini. Pengirim pesan Founder divalidasi di database.
+- Trigger audit menyimpan metadata kanal dan tipe pengirim, bukan isi pesan.
+- Agen hanya ditampilkan sebagai peserta blueprint; mereka belum dapat membalas atau mengobrol otomatis sebelum backend AI runtime/orchestrator dibangun.
+- Lampiran file, panggilan suara/video, push notification, pesan WhatsApp, dan manajemen anggota/staf belum termasuk.
 
 ### Sudah tersedia pada frontend
 - React + TypeScript + Vite dashboard.
@@ -64,8 +74,8 @@ Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan per
 - Data Task Manager dan Approval Center tersimpan di database bersama ketika Supabase dan seluruh migrasi telah dikonfigurasi; jika belum, website tetap menggunakan demo browser.
 - Pencatatan persetujuan di database tidak mengeksekusi publikasi, transaksi, pembelian, atau tindakan eksternal.
 - Belum ada backend, persistent queue, orchestrator, worker atau scheduler.
-- Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan. Knowledge Base menyimpan dokumen teks, tetapi belum diindeks sebagai retrieval context model AI.
-- Migrasi SQL 001–004 sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
+- Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan. Team Chat menyediakan percakapan Founder; posting agen memerlukan backend runtime yang belum tersedia. Knowledge Base menyimpan dokumen teks, tetapi belum diindeks sebagai retrieval context model AI.
+- Migrasi SQL 001–005 sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
 - Belum ada deployment hosting maupun operasi 24/7.
 - Integrasi email, WhatsApp, pembayaran, publikasi dan sistem eksternal belum ada.
 
@@ -74,7 +84,7 @@ Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan per
 Arsitektur tetap approval-first sesuai keputusan Founder. Agen nantinya boleh melakukan riset, analisis, persiapan draft dan pekerjaan internal sesuai wewenang. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif memerlukan persetujuan Founder.
 
 ## Tahap implementasi berikutnya
-1. Buat proyek Supabase perusahaan, jalankan migrasi 001, 002, 003, dan 004, undang akun Founder, dan tetapkan role `founder`.
+1. Buat proyek Supabase perusahaan, jalankan migrasi 001, 002, 003, 004, dan 005, undang akun Founder, dan tetapkan role `founder`.
 2. Tambahkan Project URL dan Publishable key sebagai GitHub Actions repository variables agar login dan database aktif.
 3. Verifikasi penyimpanan lintas perangkat, RLS, serta approval audit trail.
 4. Bangun backend task queue dan agent runtime/orchestrator.
