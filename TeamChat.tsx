@@ -68,11 +68,11 @@ export default function TeamChat({demoMode,founderId,founderName}:{demoMode:bool
  },[messages]);
  return <div className="feature-page">
   <div className="page-intro"><span className="eyebrow">BUILD 07 · INTERNAL COMMUNICATION</span><h2>NEXORA Team Chat</h2><p>Ruang percakapan internal CEO dan seluruh divisi. Satu pusat koordinasi dengan beberapa ruang diskusi khusus.</p></div>
-  <div className="chat-security-note"><LockKeyhole size={17}/><div><b>Private Founder Workspace</b><span>Pesan hanya dapat dibaca akun Founder yang berwenang. Riwayat tidak dikirim ke WhatsApp atau platform eksternal.</span></div><span className="chat-storage-label">{demoMode?"LOCAL DEMO":"SUPABASE"}</span></div>
+  <div className="chat-security-note"><LockKeyhole size={17}/><div><b>{demoMode?"DEMO MODE · LOCAL BROWSER":"PRIVATE FOUNDER WORKSPACE"}</b><span>{demoMode?"Pesan demo tersimpan di browser ini dan belum dilindungi login/database. Jangan kirim informasi rahasia. Setelah Supabase dan migrasi 005 aktif, akses chat dibatasi untuk Founder.":"Pesan hanya dapat dibaca akun Founder yang berwenang melalui database dengan Row Level Security. Riwayat tidak dikirim ke WhatsApp atau platform eksternal."}</span></div><span className="chat-storage-label">{demoMode?"LOCAL DEMO":"SUPABASE"}</span></div>
   <div className="chat-app">
    <aside className="chat-rooms"><div className="chat-rooms-head"><div><span className="eyebrow">YOUR WORKSPACE</span><h3>Ruang chat</h3></div><span className="chat-room-total">{rooms.length}</span></div>
     <div className="chat-room-list">{rooms.map((r,i)=><button key={r.id} type="button" className={roomId===r.id?"chat-room active":"chat-room"} onClick={()=>setRoomId(r.id)}><span className={"chat-room-avatar tone-"+i}>{r.id==="hq"?<Building2 size={18}/>:<MessageCircle size={17}/>}</span><span className="chat-room-copy"><b>{r.name}</b><small>{r.members.length} anggota terdaftar</small></span>{roomId===r.id&&<span className="chat-room-active-dot"/>}</button>)}</div>
-    <div className="chat-room-foot"><ShieldCheck size={15}/><span>Kontrol akses dikelola oleh Founder</span></div>
+    <div className="chat-room-foot"><ShieldCheck size={15}/><span>{demoMode?"Demo lokal · belum untuk data rahasia":"Akses diatur oleh kebijakan Founder"}</span></div>
    </aside>
    <section className="chat-main">
     <header className="chat-header"><div className="chat-header-avatar"><Users size={18}/></div><div className="chat-header-copy"><b>{room.name}</b><small>{room.description}</small></div><button className="chat-members-toggle" onClick={()=>setShowMembers(v=>!v)}><Users size={15}/><span>{room.members.length}</span></button></header>
