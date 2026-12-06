@@ -1,4 +1,4 @@
-export type ApprovalStatus = "Menunggu" | "Disetujui (simulasi)" | "Ditolak (simulasi)";
+export type ApprovalStatus = "Menunggu" | "Disetujui" | "Ditolak" | "Disetujui (simulasi)" | "Ditolak (simulasi)";
 export type ApprovalCategory = "Publikasi eksternal" | "Pengeluaran";
 
 export type ApprovalDetails = {
