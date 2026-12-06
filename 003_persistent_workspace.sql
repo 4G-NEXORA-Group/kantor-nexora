@@ -74,6 +74,49 @@ create trigger approvals_set_updated_at
 before update on public.approvals
 for each row execute function public.set_updated_at();
 
+create or replace function public.log_approval_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  event_name text;
+  audit_metadata jsonb;
+begin
+  if tg_op = 'INSERT' then
+    event_name := 'approval_created';
+    audit_metadata := jsonb_build_object(
+      'category', new.category,
+      'status', new.status,
+      'requester_label', new.requester_label
+    );
+  else
+    if old.status is distinct from new.status then
+      event_name := 'approval_decision_or_status_change';
+    else
+      event_name := 'approval_details_updated';
+    end if;
+    audit_metadata := jsonb_build_object(
+      'category', new.category,
+      'old_status', old.status,
+      'new_status', new.status,
+      'decision_note', new.decision_note
+    );
+  end if;
+
+  insert into public.audit_logs (actor_id, action, resource_type, resource_id, metadata)
+  values (auth.uid(), event_name, 'approval', new.id::text, audit_metadata);
+
+  return new;
+end;
+$;
+
+drop trigger if exists approval_audit_trail on public.approvals;
+create trigger approval_audit_trail
+after insert or update on public.approvals
+for each row execute function public.log_approval_change();
+
 -- Re-apply the decision policy so decided records cannot be edited a second time.
 drop policy if exists "founder decides approvals" on public.approvals;
 create policy "founder decides approvals" on public.approvals
