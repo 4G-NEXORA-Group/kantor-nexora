@@ -44,7 +44,6 @@ function approvalIsComplete(request: ApprovalRequest) {
 export default function App(){
  const [session,setSession]=useState<Session|null>(null);
  const [authReady,setAuthReady]=useState(!supabase);
- const [authError,setAuthError]=useState<string|null>(null);
  const [founderProfile,setFounderProfile]=useState<FounderProfile|null>(null);
  const [profileLoading,setProfileLoading]=useState(false);
  const [profileError,setProfileError]=useState<string|null>(null);
@@ -54,11 +53,9 @@ export default function App(){
   supabase.auth.getSession().then(({data,error})=>{
    if(!active)return;
    setSession(data.session);
-   setAuthError(error?.message??null);
    setAuthReady(true);
   }).catch(()=>{
    if(!active)return;
-   setAuthError('Layanan autentikasi belum dapat dihubungi.');
    setAuthReady(true);
   });
   const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{
