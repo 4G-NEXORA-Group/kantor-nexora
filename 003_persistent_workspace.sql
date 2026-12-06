@@ -79,7 +79,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   event_name text;
   audit_metadata jsonb;
@@ -110,7 +110,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists approval_audit_trail on public.approvals;
 create trigger approval_audit_trail
@@ -132,7 +132,7 @@ create or replace function public.validate_approval_update()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 declare
   detail jsonb;
   amount_text text;
@@ -199,7 +199,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists approvals_validate_decision on public.approvals;
 create trigger approvals_validate_decision
