@@ -6,11 +6,12 @@ import FounderLogin from './FounderLogin';
 import FounderAccessScreen from './FounderAccessScreen';
 import { supabase } from './supabaseClient';
 import type { Session } from '@supabase/supabase-js';
-import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, initialApprovals } from './approvalData';
-import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus } from './approvalData';
-import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, Plus, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, emptyApprovalDetails, initialApprovals } from './approvalData';
+import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest } from './approvalData';
+import { createWorkspaceApprovalRequest, createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
+import { Activity, ArrowUpRight, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
-type Task={id:number,title:string,division:string,priority:string,status:string};
+type Task={id:string|number,title:string,division:string,priority:string,status:string};
 type FounderProfile={id:string;display_name:string;role:'founder'|'admin'|'operator'|'viewer'};
 const initialTasks:Task[]=[
 {id:1,title:'Susun spesifikasi teknis Virtual Headquarters',division:'4G AI Systems',priority:'Tinggi',status:'Berjalan'},
@@ -92,13 +93,33 @@ export default function App(){
  }
  const founderAuthenticated=Boolean(supabase&&session?.user&&founderProfile?.role==='founder');
  const [tab,setTab]=useState('overview'); const [query,setQuery]=useState(''); const [selectedFloor,setSelectedFloor]=useState(1);
- const [tasks,setTasks]=useState(initialTasks);
- const [approvals,setApprovals]=useState<ApprovalRequest[]>(()=>loadStoredArray(APPROVALS_STORAGE_KEY, initialApprovals));
- const [approvalHistory,setApprovalHistory]=useState<ApprovalAuditEntry[]>(()=>loadStoredArray(APPROVAL_AUDIT_STORAGE_KEY, []));
+ const [tasks,setTasks]=useState<Task[]>(supabase?[]:initialTasks);
+ const [approvals,setApprovals]=useState<ApprovalRequest[]>(()=>supabase?[]:loadStoredArray(APPROVALS_STORAGE_KEY, initialApprovals));
+ const [approvalHistory,setApprovalHistory]=useState<ApprovalAuditEntry[]>(()=>supabase?[]:loadStoredArray(APPROVAL_AUDIT_STORAGE_KEY, []));
  const [taskTitle,setTaskTitle]=useState(''); const [taskDivision,setTaskDivision]=useState('4G Central AI');
- const [notice,setNotice]=useState('Mode demo lokal — data hanya tersimpan di browser ini.');
- useEffect(()=>{try{window.localStorage.setItem(APPROVALS_STORAGE_KEY,JSON.stringify(approvals));}catch{setNotice('Penyimpanan browser tidak tersedia; perubahan approval hanya sementara.');}},[approvals]);
- useEffect(()=>{try{window.localStorage.setItem(APPROVAL_AUDIT_STORAGE_KEY,JSON.stringify(approvalHistory));}catch{setNotice('Riwayat audit tidak dapat disimpan pada browser ini.');}},[approvalHistory]);
+ const [workspaceLoading,setWorkspaceLoading]=useState(Boolean(supabase));
+ const [workspaceError,setWorkspaceError]=useState<string|null>(null);
+ const [notice,setNotice]=useState(supabase?'Menghubungkan ruang kerja ke database...':'Mode demo lokal — data hanya tersimpan di browser ini.');
+ const demoMode=!supabase;
+ async function refreshWorkspace(){
+  if(!supabase||!session?.user)return;
+  setWorkspaceLoading(true);
+  setWorkspaceError(null);
+  try{
+   const data=await loadWorkspaceData(supabase,session.user.id);
+   setTasks(data.tasks);
+   setApprovals(data.approvals);
+   setApprovalHistory(data.history);
+   setNotice('Data tugas, persetujuan, dan riwayat berhasil disinkronkan dari database.');
+  }catch(error){
+   const message=error instanceof Error?error.message:'Data ruang kerja tidak dapat dimuat dari database.';
+   setWorkspaceError(message);
+   setNotice(message);
+  }finally{setWorkspaceLoading(false);}
+ }
+ useEffect(()=>{if(supabase)return;try{window.localStorage.setItem(APPROVALS_STORAGE_KEY,JSON.stringify(approvals));}catch{setNotice('Penyimpanan browser tidak tersedia; perubahan approval demo hanya sementara.');}},[approvals]);
+ useEffect(()=>{if(supabase)return;try{window.localStorage.setItem(APPROVAL_AUDIT_STORAGE_KEY,JSON.stringify(approvalHistory));}catch{setNotice('Riwayat audit demo tidak dapat disimpan pada browser ini.');}},[approvalHistory]);
+ useEffect(()=>{if(!supabase||!founderAuthenticated)return;void refreshWorkspace();},[founderAuthenticated,session?.user?.id]);
  const filtered=useMemo(()=>agents.filter(a=>(a.name+' '+a.division+' '+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
  if(supabase){
   if(!authReady)return <FounderAccessScreen title="Memeriksa sesi Founder" message="Menghubungkan ke layanan autentikasi dan memvalidasi sesi." loading/>;
@@ -107,22 +128,74 @@ export default function App(){
   if(profileError||!founderProfile||founderProfile.role!=='founder')return <FounderAccessScreen title="Akses Founder belum diberikan" message={profileError||"Akun ini berhasil masuk, tetapi belum memiliki role Founder pada database. Minta administrator proyek menetapkan role Founder untuk akun yang benar."} email={session.user.email} onSignOut={signOutFounder}/>;
  }
  const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck]];
- function addTask(){if(!taskTitle.trim())return;setTasks(p=>[{id:Date.now(),title:taskTitle.trim(),division:taskDivision,priority:'Sedang',status:'Menunggu'},...p]);setTaskTitle('');setNotice('Tugas ditambahkan pada sesi demo ini.');}
- function saveApprovalDetails(id: string, details: ApprovalDetails){
-  const request = approvals.find(item=>item.id===id);
-  if(!request || request.status!=='Menunggu') return;
+ async function addTask(){
+  if(!taskTitle.trim())return;
+  const title=taskTitle.trim();
+  if(supabase&&session?.user){
+   try{
+    const created=await createWorkspaceTask(supabase,session.user.id,title,taskDivision);
+    setTasks(p=>[created,...p]);
+    setTaskTitle('');
+    setNotice('Tugas berhasil disimpan ke database bersama.');
+   }catch(error){setNotice(error instanceof Error?error.message:'Tugas gagal disimpan.');}
+   return;
+  }
+  setTasks(p=>[{id:Date.now(),title,division:taskDivision,priority:'Sedang',status:'Menunggu'},...p]);
+  setTaskTitle('');
+  setNotice('Tugas ditambahkan pada sesi demo ini.');
+ }
+ async function createApprovalRequest(request: NewApprovalRequest){
+  if(supabase&&session?.user){
+   try{
+    const created=await createWorkspaceApprovalRequest(supabase,session.user.id,request);
+    setApprovals(p=>[created,...p]);
+    await refreshWorkspace();
+    setNotice('Permintaan baru berhasil masuk ke antrean persetujuan bersama.');
+   }catch(error){setNotice(error instanceof Error?error.message:'Permintaan tidak dapat dibuat.');throw error;}
+   return;
+  }
+  const createdAt=new Date().toISOString();
+  const created:ApprovalRequest={
+   id:'APR-'+Date.now(),title:request.title,category:request.category,owner:request.owner,
+   status:'Menunggu',risk:request.risk,summary:request.summary,requestedAt:createdAt,
+   details:{...emptyApprovalDetails}
+  };
+  setApprovals(p=>[created,...p]);
+  setApprovalHistory(p=>[{id:'AUD-'+Date.now(),approvalId:created.id,approvalTitle:created.title,action:'Permintaan dibuat (demo)',note:'Permintaan baru dimasukkan ke antrean demo.',actor:'Founder (demo)',createdAt},...p]);
+  setNotice('Permintaan baru ditambahkan ke antrean demo.');
+ }
+ async function saveApprovalDetails(id: string, details: ApprovalDetails){
+  const request=approvals.find(item=>item.id===id);
+  if(!request||request.status!=='Menunggu')return;
+  if(supabase){
+   try{
+    await saveWorkspaceApprovalDetails(supabase,id,details);
+    await refreshWorkspace();
+    setNotice('Detail permintaan disimpan ke database bersama dan masuk ke riwayat audit.');
+   }catch(error){setNotice(error instanceof Error?error.message:'Detail persetujuan gagal disimpan.');throw error;}
+   return;
+  }
   setApprovals(p=>p.map(item=>item.id===id?{...item,details:{...details}}:item));
   setApprovalHistory(p=>[...p,{id:'AUD-'+Date.now(),approvalId:id,approvalTitle:request.title,action:'Detail permintaan diperbarui (demo)',note:'Rincian ditinjau dan disimpan pada browser ini.',actor:'Founder (demo)',createdAt:new Date().toISOString()}]);
   setNotice('Detail permintaan dan catatan audit disimpan pada browser ini.');
  }
- function decideApproval(id: string, status: ApprovalStatus, note: string){
+ async function decideApproval(id: string, status: ApprovalStatus, note: string){
   const request=approvals.find(item=>item.id===id);
-  if(!request || request.status!=='Menunggu') return;
-  if(status==='Disetujui (simulasi)' && !approvalIsComplete(request)) return;
-  if(status==='Ditolak (simulasi)' && note.trim().length<10) return;
+  if(!request||request.status!=='Menunggu')return;
+  if(status.startsWith('Disetujui')&&!approvalIsComplete(request))return;
+  if(status.startsWith('Ditolak')&&note.trim().length<10)return;
+  if(supabase&&session?.user){
+   try{
+    const decision=status.startsWith('Disetujui')?'approved':'rejected';
+    await recordWorkspaceApprovalDecision(supabase,session.user.id,id,decision,note.trim());
+    await refreshWorkspace();
+    setNotice('Keputusan Founder berhasil dicatat di database dan audit trail. Tidak ada tindakan eksternal yang dijalankan.');
+   }catch(error){setNotice(error instanceof Error?error.message:'Keputusan gagal dicatat.');throw error;}
+   return;
+  }
   const decidedAt=new Date().toISOString();
   setApprovals(p=>p.map(item=>item.id===id?{...item,status,decisionNote:note,decidedAt}:item));
-  setApprovalHistory(p=>[...p,{id:'AUD-'+Date.now(),approvalId:id,approvalTitle:request.title,action:status,note:note || 'Tidak ada catatan tambahan.',actor:'Founder (demo)',createdAt:decidedAt}]);
+  setApprovalHistory(p=>[...p,{id:'AUD-'+Date.now(),approvalId:id,approvalTitle:request.title,action:status,note:note||'Tidak ada catatan tambahan.',actor:'Founder (demo)',createdAt:decidedAt}]);
   setNotice('Keputusan simulasi dan riwayat audit diperbarui. Tidak ada tindakan eksternal yang dijalankan.');
  }
  return <div className="app-shell">
@@ -131,18 +204,18 @@ export default function App(){
    <span className="eyebrow nav-label">MANAGEMENT</span><nav>{nav.map(([id,label,Icon]:any)=><button key={id as string} className={tab===id?'nav-item active':'nav-item'} onClick={()=>setTab(id as string)}><Icon size={18}/>{label as string}{id==='approvals'&&approvals.filter(a=>a.status==='Menunggu').length>0&&<em>{approvals.filter(a=>a.status==='Menunggu').length}</em>}</button>)}</nav>
    <div className="sidebar-bottom"><div className="security-note"><LockKeyhole size={17}/><div><b>Approval-first mode</b><small>Agent tidak boleh menjalankan tindakan sensitif tanpa persetujuan Founder.</small></div></div><div className="profile"><div className="avatar">FR</div><div><b>Founder / CEO</b><small>4G NEXORA GROUP</small></div></div></div>
   </aside>
-  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> {founderAuthenticated?'FOUNDER SECURE SESSION':'DEMO MODE'}</span><button className="icon-btn" title="Command"><Command size={18}/></button>{founderAuthenticated&&<><span className="auth-user-label">{founderProfile?.display_name||session?.user.email}</span><button className="auth-logout" onClick={signOutFounder} title="Keluar"><LogOut size={15}/> Keluar</button></>}<div className="avatar">FR</div></div></header>
+  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> {founderAuthenticated?'FOUNDER SECURE SESSION':'DEMO MODE'}</span>{supabase&&<button className="icon-btn" title="Segarkan data" aria-label="Segarkan data" disabled={workspaceLoading} onClick={()=>void refreshWorkspace()}><RefreshCw size={17}/></button>}<button className="icon-btn" title="Command"><Command size={18}/></button>{founderAuthenticated&&<><span className="auth-user-label">{founderProfile?.display_name||session?.user.email}</span><button className="auth-logout" onClick={signOutFounder} title="Keluar"><LogOut size={15}/> Keluar</button></>}<div className="avatar">FR</div></div></header>
   <div className="content">
   {tab==='overview'&&<><section className="hero"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14}/> AI-POWERED BUSINESS ECOSYSTEM</span><h2>Satu pusat kendali.<br/><i>Seluruh bisnis 4G.</i></h2><p>Kelola divisi, pantau pekerjaan, dan kendalikan persetujuan dari satu Virtual Headquarters.</p><button className="primary" onClick={()=>setTab('office')}>Jelajahi Kantor 3D <ArrowUpRight size={16}/></button></div><div className="hero-orbit"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">4G<span>AI</span></div><div className="orbit-node node-a"><Bot/></div><div className="orbit-node node-b"><Activity/></div><div className="orbit-node node-c"><ShieldCheck/></div></div></section>
-   <div className="stat-grid"><Stat icon={<Bot/>} label="Specialist Agents" value="15" sub="Blueprint terdaftar"/><Stat icon={<Users/>} label="Shared Agents" value="06" sub="Peran lintas divisi"/><Stat icon={<ClipboardList/>} label="Active Tasks" value={String(tasks.length).padStart(2,'0')} sub="Data demo lokal"/><Stat icon={<ShieldCheck/>} label="Pending Approvals" value={String(approvals.filter(a=>a.status==='Menunggu').length).padStart(2,'0')} sub="Menunggu Founder"/></div>
+   <div className="stat-grid"><Stat icon={<Bot/>} label="Specialist Agents" value="15" sub="Blueprint terdaftar"/><Stat icon={<Users/>} label="Shared Agents" value="06" sub="Peran lintas divisi"/><Stat icon={<ClipboardList/>} label="Active Tasks" value={String(tasks.length).padStart(2,'0')} sub={demoMode?'Data demo lokal':'Database bersama'}/><Stat icon={<ShieldCheck/>} label="Pending Approvals" value={String(approvals.filter(a=>a.status==='Menunggu').length).padStart(2,'0')} sub="Menunggu Founder"/></div>
    <div className="section-heading"><div><span className="eyebrow">ORGANIZATION</span><h3>Ekosistem 4G NEXORA</h3></div><button className="text-btn" onClick={()=>setTab('agents')}>Lihat semua agent <ArrowUpRight size={15}/></button></div>
    <div className="division-grid">{['Kantor Pusat','Digital Services','Technology','Commercial','Product','Knowledge','Business Ventures'].map((d,i)=><div className="division-card" key={d}><div className="division-icon">{[<Building2/>,<Sparkles/>,<Command/>,<Users/>,<Activity/>,<ClipboardList/>,<ArrowUpRight/>][i]}</div><b>{d}</b><small>{agents.filter(a=>a.division===d).length} specialist agents</small></div>)}</div>
    <div className="lower-grid"><section className="panel"><div className="panel-head"><div><span className="eyebrow">WORKFLOW</span><h3>Task terbaru</h3></div><button className="text-btn" onClick={()=>setTab('tasks')}>Kelola <ArrowUpRight size={14}/></button></div>{tasks.slice(0,3).map(t=><TaskRow key={t.id} task={t}/>)}</section><section className="panel"><div className="panel-head"><div><span className="eyebrow">GOVERNANCE</span><h3>Approval diperlukan</h3></div><button className="text-btn" onClick={()=>setTab('approvals')}>Buka <ArrowUpRight size={14}/></button></div>{approvals.filter(a=>a.status==='Menunggu').map(a=><div className="approval-mini" key={a.id}><span className="approval-dot"/><div><b>{a.title}</b><small>{a.owner} · {a.category}</small></div></div>)}{approvals.every(a=>a.status!=='Menunggu')&&<p className="muted">Tidak ada persetujuan tertunda.</p>}</section></div>
   </>}
   {tab==='office'&&<><div className="page-intro"><span className="eyebrow">VIRTUAL HEADQUARTERS · 3D</span><h2>Kantor digital 4G NEXORA GROUP</h2><p>Jelajahi gedung enam lantai, ruang kerja setiap divisi, dan penempatan 15 specialist agents serta 6 shared agents.</p></div><VirtualHeadquarters3D agents={agents} sharedAgents={sharedAgents} selectedFloor={selectedFloor} onSelectFloor={setSelectedFloor}/></>}
   {tab==='agents'&&<><div className="page-intro"><span className="eyebrow">AGENT DIRECTORY</span><h2>15 Specialist Agents</h2><p>Konfigurasi peran dan mandat setiap unit. Semua agent masih berstatus blueprint, belum terhubung ke model AI.</p></div><div className="searchbar"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari nama, divisi, atau peran agent..."/></div><div className="agent-grid">{filtered.map(a=><article className="agent-card" key={a.id}><div className="agent-card-top"><div className="agent-icon"><Bot/></div><span className="tag">BLUEPRINT</span></div><span className="eyebrow">{a.division}</span><h3>{a.name}</h3><b className="agent-role">{a.role}</b><p>{a.mission}</p><div className="capabilities">{a.capabilities.map(c=><span key={c}>{c}</span>)}</div><div className="approval-line"><ShieldCheck size={14}/> {a.approvalRequired.length} kategori perlu approval</div></article>)}</div><section className="panel shared-panel"><div className="panel-head"><div><span className="eyebrow">CROSS-DIVISION</span><h3>Shared Agents</h3></div></div><div className="shared-grid">{sharedAgents.map(s=><div key={s}><CheckCircle2 size={16}/>{s}</div>)}</div></section></>}
-  {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>Daftar pekerjaan lintas divisi. Penambahan dan perubahan di halaman ini hanya tersimpan selama sesi browser.</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
-  {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} onSaveDetails={saveApprovalDetails} onDecision={decideApproval}/>}
+  {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>{demoMode?'Daftar demo tersimpan sementara pada browser ini.':'Daftar tugas berasal dari database bersama dan dapat dibuka dari perangkat yang memiliki akses Founder.'}</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{workspaceLoading&&<p className="muted">Memuat tugas...</p>}{workspaceError&&<p className="muted">{workspaceError}</p>}{!workspaceLoading&&tasks.length===0&&<p className="muted">Belum ada tugas. Buat tugas pertama untuk mulai mengisi papan kerja.</p>}{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
+  {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} demoMode={demoMode} loading={workspaceLoading} onSaveDetails={saveApprovalDetails} onDecision={decideApproval} onCreateRequest={createApprovalRequest}/>}
   <footer>© 2026 4G NEXORA GROUP <span>FOUNDER-LED · APPROVAL-FIRST · AI-ASSISTED</span></footer>
   </div></main><div className="toast"><span className="toast-dot"/>{notice}</div></div>
 }

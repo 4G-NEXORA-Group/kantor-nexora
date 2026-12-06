@@ -1,5 +1,12 @@
-export type ApprovalStatus = "Menunggu" | "Disetujui (simulasi)" | "Ditolak (simulasi)";
+export type ApprovalStatus = "Menunggu" | "Disetujui" | "Ditolak" | "Disetujui (simulasi)" | "Ditolak (simulasi)";
 export type ApprovalCategory = "Publikasi eksternal" | "Pengeluaran";
+export type NewApprovalRequest = {
+  title: string;
+  category: ApprovalCategory;
+  owner: string;
+  summary: string;
+  risk: "Sedang" | "Tinggi";
+};
 
 export type ApprovalDetails = {
   // Publikasi eksternal
@@ -40,7 +47,7 @@ export type ApprovalAuditEntry = {
   createdAt: string;
 };
 
-const emptyDetails: ApprovalDetails = {
+export const emptyApprovalDetails: ApprovalDetails = {
   draftUrl: "",
   channel: "",
   targetAudience: "",
@@ -63,7 +70,7 @@ export const initialApprovals: ApprovalRequest[] = [
     risk: "Tinggi",
     summary: "Permintaan contoh untuk meninjau materi komunikasi resmi sebelum dipublikasikan ke kanal eksternal.",
     requestedAt: "2026-12-05T09:00:00+07:00",
-    details: { ...emptyDetails }
+    details: { ...emptyApprovalDetails }
   },
   {
     id: "APR-002",
@@ -74,7 +81,7 @@ export const initialApprovals: ApprovalRequest[] = [
     risk: "Tinggi",
     summary: "Permintaan contoh untuk mengevaluasi langganan layanan digital yang berpotensi menimbulkan biaya berulang.",
     requestedAt: "2026-12-05T09:05:00+07:00",
-    details: { ...emptyDetails }
+    details: { ...emptyApprovalDetails }
   }
 ];
 

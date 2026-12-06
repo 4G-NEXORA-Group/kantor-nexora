@@ -15,7 +15,10 @@
 - Persetujuan diblokir hingga semua informasi wajib dilengkapi dan disimpan.
 - Konfirmasi keputusan dua tahap; penolakan mensyaratkan alasan.
 - Riwayat audit lokal untuk perubahan detail dan keputusan simulasi.
-- Penyimpanan persetujuan/riwayat pada localStorage browser, bukan database server.
+- Penyimpanan demo Approval Center pada localStorage saat Supabase belum dikonfigurasi.
+- Build 03 menambahkan integrasi database bersama untuk Task Manager, permintaan persetujuan, detail, keputusan Founder, dan audit history saat Supabase sudah aktif.
+- Form pembuatan permintaan persetujuan baru, checklist detail per kategori, dan status server-side.
+- Migrasi `003_persistent_workspace.sql` menambahkan metadata tugas/persetujuan, seed 21 profil blueprint nonaktif, timestamp otomatis, dan validasi persetujuan di database.
 - Layout responsif.
 - Draft skema Supabase pada `001_virtual_hq_schema.sql`.
 
@@ -40,12 +43,11 @@
 Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan perusahaan otonom produksi:
 - Agen masih blueprint dan belum memanggil model AI.
 - Login Founder dan verifikasi role sudah dibuat, tetapi tetap nonaktif pada website sampai kredensial Supabase dan database perusahaan dikonfigurasi.
-- Task Manager masih state sesi browser.
-- Approval Center dan riwayatnya tersimpan di localStorage browser yang sama, tetapi belum tersinkron atau tersimpan di database server.
-- Persetujuan masih berupa simulasi UI dan tidak mengeksekusi publikasi, transaksi, pembelian, atau tindakan eksternal.
+- Data Task Manager dan Approval Center tersimpan di database bersama ketika Supabase dan seluruh migrasi telah dikonfigurasi; jika belum, website tetap menggunakan demo browser.
+- Pencatatan persetujuan di database tidak mengeksekusi publikasi, transaksi, pembelian, atau tindakan eksternal.
 - Belum ada backend, persistent queue, orchestrator, worker atau scheduler.
 - Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan.
-- Migrasi SQL sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
+- Migrasi SQL 001–003 sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
 - Belum ada deployment hosting maupun operasi 24/7.
 - Integrasi email, WhatsApp, pembayaran, publikasi dan sistem eksternal belum ada.
 
@@ -54,10 +56,10 @@ Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan per
 Arsitektur tetap approval-first sesuai keputusan Founder. Agen nantinya boleh melakukan riset, analisis, persiapan draft dan pekerjaan internal sesuai wewenang. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif memerlukan persetujuan Founder.
 
 ## Tahap implementasi berikutnya
-1. Buat proyek Supabase perusahaan, jalankan migrasi 001 dan 002, undang akun Founder, dan tetapkan role `founder`.
-2. Tambahkan Project URL dan Publishable key sebagai GitHub Actions repository variables agar login diaktifkan.
-3. Hubungkan Task Manager dan Approval Center ke tabel database dan audit logs.
-4. Bangun backend task queue persisten dan agent runtime/orchestrator.
+1. Buat proyek Supabase perusahaan, jalankan migrasi 001, 002, dan 003, undang akun Founder, dan tetapkan role `founder`.
+2. Tambahkan Project URL dan Publishable key sebagai GitHub Actions repository variables agar login dan database aktif.
+3. Verifikasi penyimpanan lintas perangkat, RLS, serta approval audit trail.
+4. Bangun backend task queue dan agent runtime/orchestrator.
 5. Tambahkan scheduler, worker, retry, logging, monitoring dan memory.
 6. Hubungkan provider AI melalui backend, bukan browser.
 7. Integrasikan layanan eksternal satu per satu dengan persetujuan CEO.

@@ -182,3 +182,12 @@
  .auth-user-label{display:none}
  .auth-logout{font-size:0;padding:8px}
 }
+
+/* Persistent approval request form */
+.approval-create-toggle{display:flex;justify-content:flex-end;padding:9px 0 3px}
+.approval-new-request{margin:12px 0 14px;padding:16px;background:#0b1927;border:1px solid #31506a;border-radius:10px}
+.approval-new-request h4{font:700 13px Manrope;color:#e6eff8;margin:5px 0}
+.approval-field select{width:100%;min-width:0;background:#0d1e2e;border:1px solid #2b4359;border-radius:7px;padding:10px 11px;color:#e9f0f8;font:inherit;font-size:10px;outline:none}
+.approval-field select:focus{border-color:#5eb9af;box-shadow:0 0 0 2px #5eb9af20}
+.approval-request-error{margin-top:10px;padding:9px 11px;border:1px solid #754b46;background:#382625;border-radius:7px;color:#edb2a7;font-size:9px;line-height:1.5}
+@media(max-width:760px){.approval-create-toggle{justify-content:stretch}.approval-create-toggle button{width:100%;justify-content:center}.approval-new-request{padding:12px}}
