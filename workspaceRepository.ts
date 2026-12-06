@@ -263,3 +263,24 @@ export async function recordWorkspaceApprovalDecision(
   if (error) throw new Error(`Keputusan tidak dapat dicatat: ${error.message}`);
   if (!data) throw new Error("Permintaan tidak ditemukan atau sudah diputuskan. Muat ulang daftar persetujuan.");
 }
+
+
+export async function createWorkspaceApprovalRequest(
+  client: SupabaseClient,
+  founderId: string,
+  request: { title: string; category: "Publikasi eksternal" | "Pengeluaran"; owner: string; summary: string; risk: "Sedang" | "Tinggi" }
+): Promise<ApprovalRequest> {
+  const { data, error } = await client.from("approvals").insert({
+    title: request.title.trim(),
+    category: request.category,
+    details: emptyDetails,
+    status: "pending",
+    requested_by: founderId,
+    requester_label: request.owner.trim(),
+    summary: request.summary.trim(),
+    risk_level: request.risk
+  }).select("id, title, category, details, status, requester_label, summary, risk_level, created_at, decided_at, decision_note").single();
+
+  if (error) throw new Error(`Permintaan persetujuan tidak dapat dibuat: ${error.message}`);
+  return mapApproval(data as DbApproval);
+}
