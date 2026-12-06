@@ -54,7 +54,7 @@ export default function App(){
    if(!active)return;
    setSession(data.session);
    setAuthReady(true);
-  }).catch(()=>{
+  },()=>{
    if(!active)return;
    setAuthReady(true);
   });
