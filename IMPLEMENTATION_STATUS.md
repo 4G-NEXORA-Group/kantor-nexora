@@ -1,6 +1,6 @@
 # 4G NEXORA GROUP — Implementation Status
 
-## Build saat ini: 07 — NEXORA Team Chat
+## Build saat ini: 08 — AI Agent Orchestrator
 
 ### Build 04 — Agent Control Center
 - Konsol tata kelola untuk 15 specialist agents dan 6 shared agents.
@@ -28,6 +28,15 @@
 - Trigger audit menyimpan metadata kanal dan tipe pengirim, bukan isi pesan.
 - Agen hanya ditampilkan sebagai peserta blueprint; mereka belum dapat membalas atau mengobrol otomatis sebelum backend AI runtime/orchestrator dibangun.
 - Lampiran file, panggilan suara/video, push notification, pesan WhatsApp, dan manajemen anggota/staf belum termasuk.
+
+### Build 08 — AI Agent Orchestrator
+- Edge Function memvalidasi JWT dan role Founder, memeriksa konfigurasi runtime, batas jumlah agen, dan batas proses per jam.
+- Mendukung provider AI berformat OpenAI-compatible dari server; secret API key tidak pernah berada di browser.
+- Founder dapat memilih 1–3 agen per perintah; respons teks internal diposting ke Team Chat.
+- Setiap run dan tiap respons agen disimpan pada tabel run/step dengan audit metadata.
+- Runtime global default nonaktif. Aktivasi membutuhkan provider secret dan persetujuan eksplisit Founder.
+- Agent tidak memiliki tools: tidak ada transaksi, pembayaran, publikasi, pesan eksternal, atau perubahan produksi yang dieksekusi.
+- Deployment Edge Function dan secret provider masih memerlukan proyek Supabase perusahaan.
 
 ### Sudah tersedia pada frontend
 - React + TypeScript + Vite dashboard.
@@ -73,9 +82,9 @@ Build saat ini adalah **prototype frontend dan blueprint organisasi**, bukan per
 - Login Founder dan verifikasi role sudah dibuat, tetapi tetap nonaktif pada website sampai kredensial Supabase dan database perusahaan dikonfigurasi.
 - Data Task Manager dan Approval Center tersimpan di database bersama ketika Supabase dan seluruh migrasi telah dikonfigurasi; jika belum, website tetap menggunakan demo browser.
 - Pencatatan persetujuan di database tidak mengeksekusi publikasi, transaksi, pembelian, atau tindakan eksternal.
-- Belum ada backend, persistent queue, orchestrator, worker atau scheduler.
+- Backend AI Orchestrator tersedia sebagai source Edge Function setelah Build 08. Persistent job queue, worker otomatis, scheduler dan operasi 24/7 belum tersedia.
 - Belum ada memori agen yang persisten atau komunikasi antaragen yang benar-benar berjalan. Team Chat menyediakan percakapan Founder; posting agen memerlukan backend runtime yang belum tersedia. Knowledge Base menyimpan dokumen teks, tetapi belum diindeks sebagai retrieval context model AI.
-- Migrasi SQL 001–005 sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
+- Migrasi SQL 001–006 sudah disiapkan, tetapi belum dijalankan pada proyek Supabase perusahaan atau diaudit dalam lingkungan database nyata.
 - Belum ada deployment hosting maupun operasi 24/7.
 - Integrasi email, WhatsApp, pembayaran, publikasi dan sistem eksternal belum ada.
 
