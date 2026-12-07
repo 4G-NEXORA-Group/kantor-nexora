@@ -6,6 +6,7 @@ import AgentGovernance from './AgentGovernance';
 import KnowledgeBase from './KnowledgeBase';
 import ExecutiveReports from './ExecutiveReports';
 import TeamChat from './TeamChat';
+import AgentOrchestrator from './AgentOrchestrator';
 import FounderLogin from './FounderLogin';
 import FounderAccessScreen from './FounderAccessScreen';
 import { supabase } from './supabaseClient';
@@ -13,7 +14,7 @@ import type { Session } from '@supabase/supabase-js';
 import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, emptyApprovalDetails, initialApprovals } from './approvalData';
 import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest } from './approvalData';
 import { createWorkspaceApprovalRequest, createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
-import { Activity, ArrowUpRight, BarChart3, BookOpen, Bot, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, BookOpen, Bot, BrainCircuit, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 
 type Task={id:string|number,title:string,division:string,priority:string,status:string};
 type FounderProfile={id:string;display_name:string;role:'founder'|'admin'|'operator'|'viewer'};
@@ -131,7 +132,7 @@ export default function App(){
   if(profileLoading)return <FounderAccessScreen title="Memeriksa hak akses" message="Akun terautentikasi. Sistem sedang memeriksa role Founder pada database." loading email={session.user.email}/>;
   if(profileError||!founderProfile||founderProfile.role!=='founder')return <FounderAccessScreen title="Akses Founder belum diberikan" message={profileError||"Akun ini berhasil masuk, tetapi belum memiliki role Founder pada database. Minta administrator proyek menetapkan role Founder untuk akun yang benar."} email={session.user.email} onSignOut={signOutFounder}/>;
  }
- const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck],['chat','Team Chat',MessageCircle],['knowledge','Knowledge Base',BookOpen],['reports','Executive Reports',BarChart3]];
+ const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck],['chat','Team Chat',MessageCircle],['orchestrator','AI Orchestrator',BrainCircuit],['knowledge','Knowledge Base',BookOpen],['reports','Executive Reports',BarChart3]];
  async function addTask(){
   if(!taskTitle.trim())return;
   const title=taskTitle.trim();
@@ -221,6 +222,7 @@ export default function App(){
   {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>{demoMode?'Daftar demo tersimpan sementara pada browser ini.':'Daftar tugas berasal dari database bersama dan dapat dibuka dari perangkat yang memiliki akses Founder.'}</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{workspaceLoading&&<p className="muted">Memuat tugas...</p>}{workspaceError&&<p className="muted">{workspaceError}</p>}{!workspaceLoading&&tasks.length===0&&<p className="muted">Belum ada tugas. Buat tugas pertama untuk mulai mengisi papan kerja.</p>}{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
   {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} demoMode={demoMode} loading={workspaceLoading} onSaveDetails={saveApprovalDetails} onDecision={decideApproval} onCreateRequest={createApprovalRequest}/>}
   {tab==='chat'&&<TeamChat demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'}/>}
+  {tab==='orchestrator'&&<AgentOrchestrator demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'}/>}
   {tab==='knowledge'&&<KnowledgeBase demoMode={demoMode} founderId={session?.user.id}/>}
   {tab==='reports'&&<ExecutiveReports tasks={tasks} approvals={approvals}/>}
   <footer>© 2026 4G NEXORA GROUP <span>FOUNDER-LED · APPROVAL-FIRST · AI-ASSISTED</span></footer>

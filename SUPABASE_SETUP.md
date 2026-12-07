@@ -33,8 +33,9 @@ In the Supabase project, open **SQL Editor** and run the files in this order:
 3. `003_persistent_workspace.sql`
 4. `004_agent_governance_knowledge.sql`
 5. `005_private_team_chat.sql`
+6. `006_agent_runtime.sql`
 
-Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime.
+Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime. Migration 006 creates runtime settings (disabled by default), agent run history, and per-agent execution records.
 
 ## 3. Create the Founder account
 
@@ -121,3 +122,10 @@ Setelah migrasi 001–003 selesai, jalankan [004_agent_governance_knowledge.sql]
 
 ## Build 07 — NEXORA Team Chat
 Apply `005_private_team_chat.sql` after migrations 001–004. It creates seven private internal rooms and the message table. Only Founder accounts can read and send Founder messages in the current release. Realtime broadcasts newly inserted messages after Supabase Realtime is enabled for `chat_messages`. The database blocks authenticated client attempts to impersonate an agent; future agent messages must originate from a trusted server-side service.
+
+## Build 08 — Deploy AI Orchestrator
+
+1. Deploy `supabase/functions/nexora-agent-orchestrator/index.ts` from Supabase Dashboard → Edge Functions with function name `nexora-agent-orchestrator`.
+2. In **Edge Functions → Secrets**, set `AI_PROVIDER_API_KEY` and `AI_PROVIDER_MODEL`. Optionally set `AI_PROVIDER_BASE_URL` for an OpenAI-compatible endpoint. Never put these secrets in GitHub repository Variables or frontend `VITE_*` variables.
+3. Open website → AI Orchestrator. Run provider health check. Only when provider is ready may the Founder turn on AI Runtime.
+4. The function validates the Founder session, uses a strict text-only prompt, and posts agent drafts into Team Chat. It has no tools for payments, publishing, external messages, or production changes.
