@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./supabaseClient";
+import { agents, sharedAgents } from "./agentRegistry";
+import { AlertTriangle, BrainCircuit, CheckCircle2, CircleHelp, Cpu, Play, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+
+type AgentOption={id:string;name:string;role_title:string;mission:string};
+type RunRow={id:string;channel_id:string;prompt:string;status:string;provider_model:string;response_count:number;summary:string;error_message:string;created_at:string};
+const sharedIds=["shared_ceo_assistant","shared_operations_manager","shared_finance_controller","shared_qa","shared_research","shared_security"];
+const sharedRoles=["Executive Assistant","Operations Manager","Finance Controller","Quality Assurance Lead","Research Analyst","Security & Compliance Lead"];
+const sharedMissions=["Mendukung prioritas Founder, briefing, dan persiapan keputusan.","Mendukung koordinasi operasional dan pelaporan lintas divisi.","Mendukung analisis anggaran dan kontrol finansial tanpa melakukan transaksi.","Mendukung pemeriksaan kualitas, pengujian, dan pencatatan temuan.","Mendukung riset, verifikasi informasi, dan rangkuman temuan.","Mendukung pemeriksaan kontrol akses, keamanan, dan kepatuhan."];
+const fallbackAgents:AgentOption[]=[...agents.map(a=>({id:a.id,name:a.name,role_title:a.role,mission:a.mission})),...sharedAgents.map((name,i)=>({id:sharedIds[i],name,role_title:sharedRoles[i],mission:sharedMissions[i]}))];
+const channels=[{id:"hq",name:"Kantor Pusat"},{id:"central",name:"Central Command"},{id:"digital",name:"Digital Studio"},{id:"technology",name:"Technology & Systems"},{id:"commercial",name:"Commercial & Sales"},{id:"ventures",name:"Business Ventures"},{id:"knowledge",name:"Knowledge & Intelligence"}];
+
+export default function AgentOrchestrator({demoMode,founderId,founderName}:{demoMode:boolean;founderId?:string;founderName:string}){
+ const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[providerModel,setProviderModel]=useState("");
+ const [maximum,setMaximum]=useState(3),[agentOptions,setAgentOptions]=useState<AgentOption[]>(fallbackAgents),[selected,setSelected]=useState<string[]>(["central"]);
+ const [channelId,setChannelId]=useState("hq"),[prompt,setPrompt]=useState(""),[runs,setRuns]=useState<RunRow[]>([]);
+ const [latestOutputs,setLatestOutputs]=useState<Array<{agent_id:string;agent_name:string;response:string}>>([]);
+ const [loading,setLoading]=useState(true),[running,setRunning]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const selectedAgents=useMemo(()=>agentOptions.filter(a=>selected.includes(a.id)),[agentOptions,selected]);
+
+ async function refresh(){
+  if(demoMode||!supabase||!founderId){setLoading(false);return}
+  setLoading(true);setError("");
+  const [settings,registry,history,health]=await Promise.all([
+   supabase.from("agent_runtime_settings").select("runtime_enabled,max_agents_per_run").eq("id",true).maybeSingle(),
+   supabase.from("agent_registry").select("id,name,role_title,mission").order("name"),
+   supabase.from("agent_runs").select("id,channel_id,prompt,status,provider_model,response_count,summary,error_message,created_at").order("created_at",{ascending:false}).limit(10),
+   supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"health"}})
+  ]);
+  if(settings.error)setError("Migration 006 belum tersedia: "+settings.error.message);
+  else if(settings.data){setRuntimeEnabled(settings.data.runtime_enabled===true);setMaximum(settings.data.max_agents_per_run??3)}
+  if(registry.data?.length)setAgentOptions(registry.data as AgentOption[]);
+  if(history.data)setRuns(history.data as RunRow[]);
+  setProviderReady(health.data?.provider_ready===true);setProviderModel(health.data?.model??"");
+  setLoading(false);
+ }
+ useEffect(()=>{void refresh()},[demoMode,founderId]);
+
+ function toggleAgent(id:string){setSelected(previous=>previous.includes(id)?previous.filter(item=>item!==id):previous.length<maximum?[...previous,id]:previous)}
+ async function toggleRuntime(){
+  if(!supabase||!founderId||demoMode)return;
+  setSaving(true);setError("");setNotice("");
+  try{
+   if(!runtimeEnabled){
+    const health=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"health"}});
+    if(health.error||health.data?.provider_ready!==true)throw new Error("Provider belum siap. Deploy Edge Function dan atur AI_PROVIDER_API_KEY serta AI_PROVIDER_MODEL pada Supabase Function Secrets terlebih dahulu.");
+   }
+   const {error:updateError}=await supabase.from("agent_runtime_settings").update({runtime_enabled:!runtimeEnabled,updated_by:founderId}).eq("id",true);
+   if(updateError)throw updateError;
+   setRuntimeEnabled(!runtimeEnabled);setNotice(!runtimeEnabled?"AI Runtime diaktifkan oleh Founder. Agen hanya membuat respons teks internal.":"AI Runtime dinonaktifkan.");
+  }catch(err){setError(err instanceof Error?err.message:"Pengaturan runtime gagal disimpan.")}finally{setSaving(false)}
+ }
+ async function runAgents(){
+  const text=prompt.trim();if(!text||running)return;
+  if(demoMode||!supabase){setError("Hubungkan Supabase dan aktifkan Founder session untuk menjalankan agen.");return}
+  if(selected.length<1||selected.length>maximum){setError("Pilih minimal satu agen dan jangan melebihi batas proses.");return}
+  setRunning(true);setError("");setNotice("");setLatestOutputs([]);
+  try{
+   const {data,error:invokeError}=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{channel_id:channelId,prompt:text,agent_ids:selected}});
+   if(invokeError)throw new Error(invokeError.message||"AI Orchestrator tidak dapat dijalankan.");
+   if(data?.error)throw new Error(data.error);
+   setLatestOutputs(data.outputs??[]);setPrompt("");setNotice(data.message||"Proses agen selesai.");await refresh();
+  }catch(err){setError(err instanceof Error?err.message:"Proses agen gagal.");await refresh()}finally{setRunning(false)}
+ }
+ return <div className="feature-page">
+  <div className="page-intro"><span className="eyebrow">BUILD 08 · AI RUNTIME & ORCHESTRATION</span><h2>4G AI Orchestrator</h2><p>Kirim satu instruksi kepada 1–3 agen terpilih. Orchestrator menyampaikan konteks, menjalankan analisis teks, dan menuliskan respons ke Team Chat.</p></div>
+  <div className={runtimeEnabled&&providerReady?"orchestrator-status ready":"orchestrator-status"}><div className="orchestrator-status-icon"><Cpu size={20}/></div><div className="orchestrator-status-copy"><b>{demoMode?"Database belum dihubungkan":runtimeEnabled?"AI Runtime aktif":"AI Runtime nonaktif"}</b><span>{demoMode?"Memerlukan Supabase, migrasi 006, Edge Function, dan provider AI.":providerReady?"Provider tersedia · "+providerModel:"Provider belum siap atau secret belum tersedia."}</span></div><span className="orchestrator-status-tag">{runtimeEnabled&&providerReady?"READY":"SETUP REQUIRED"}</span></div>
+  <div className="orchestrator-layout">
+   <section className="panel orchestrator-compose"><div className="panel-head"><div><span className="eyebrow">FOUNDER COMMAND</span><h3>Instruksi untuk agen</h3></div><BrainCircuit size={20}/></div>
+    <label className="feature-field"><span>Ruang Team Chat</span><select value={channelId} onChange={e=>setChannelId(e.target.value)}>{channels.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <div className="orchestrator-agent-head"><span className="eyebrow">PILIH AGEN · MAKSIMAL {maximum}</span><small>{selected.length}/{maximum} dipilih</small></div>
+    <div className="orchestrator-agent-picker">{agentOptions.map(agent=><label key={agent.id} className={selected.includes(agent.id)?"orchestrator-agent selected":"orchestrator-agent"}><input type="checkbox" checked={selected.includes(agent.id)} onChange={()=>toggleAgent(agent.id)} disabled={!selected.includes(agent.id)&&selected.length>=maximum}/><span><b>{agent.name}</b><small>{agent.role_title}</small></span><em>{selected.includes(agent.id)?"DIPILIH":"AGENT"}</em></label>)}</div>
+    <label className="feature-field"><span>Instruksi Founder</span><textarea rows={6} maxLength={4000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Contoh: Analisis peluang layanan website untuk UMKM dan siapkan rekomendasi awal..."/></label>
+    <div className="orchestrator-compose-foot"><small>{prompt.length}/4000 · Respons masuk ke ruang Team Chat.</small><button className="primary" onClick={()=>void runAgents()} disabled={running||!runtimeEnabled||!providerReady||loading||!prompt.trim()||selected.length===0}><Play size={15}/>{running?"Menjalankan agen...":"Jalankan agen"}</button></div>
+    {error&&<p className="feature-error">{error}</p>}{notice&&<p className="feature-success">{notice}</p>}
+    <div className="orchestrator-approval-note"><ShieldCheck size={16}/><span>Mode text-only dan approval-first. Agen tidak mempunyai tools untuk transaksi, publikasi, pembayaran, pesan eksternal, atau perubahan produksi.</span></div>
+   </section>
+   <section className="panel orchestrator-control"><div className="panel-head"><div><span className="eyebrow">RUNTIME CONTROL</span><h3>Kontrol Founder</h3></div><button className="icon-btn" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={16}/></button></div>
+    <div className="runtime-setting-row"><div><b>AI Runtime</b><small>Aktifkan setelah provider dan Edge Function siap.</small></div><button className={runtimeEnabled?"runtime-toggle on":"runtime-toggle"} onClick={()=>void toggleRuntime()} disabled={saving||loading||demoMode||(!runtimeEnabled&&!providerReady)} aria-label="Aktifkan atau nonaktifkan AI Runtime"><span/></button></div>
+    <div className="runtime-setting-row"><div><b>Founder approval</b><small>Wajib untuk semua tindakan sensitif.</small></div><span className="runtime-required"><CheckCircle2 size={13}/> WAJIB</span></div>
+    <div className="runtime-setting-row"><div><b>Batas agen per proses</b><small>Untuk menjaga biaya dan kualitas hasil.</small></div><strong>{maximum}</strong></div>
+    <div className="runtime-setting-row"><div><b>Provider key</b><small>Disimpan sebagai Edge Function Secret, bukan di browser.</small></div><span className={providerReady?"runtime-required":"runtime-missing"}>{providerReady?"TERSEDIA":"BELUM ADA"}</span></div>
+    <div className="orchestrator-help"><CircleHelp size={15}/><p>Atur <code>AI_PROVIDER_API_KEY</code> dan <code>AI_PROVIDER_MODEL</code> di Supabase Edge Function Secrets. Opsional <code>AI_PROVIDER_BASE_URL</code>. API key tidak dimasukkan di halaman ini.</p></div>
+    <div className="panel-head orchestrator-history-head"><div><span className="eyebrow">EXECUTION HISTORY</span><h3>Proses terakhir</h3></div><span className="feature-count">{runs.length}</span></div>
+    {loading?<p className="muted">Memuat riwayat...</p>:runs.length===0?<p className="muted">Belum ada proses agen.</p>:<div className="orchestrator-runs">{runs.map(run=><article className="orchestrator-run" key={run.id}><div><b>{run.summary||run.prompt.slice(0,90)}</b><small>{new Date(run.created_at).toLocaleString("id-ID")} · {run.response_count} respons</small></div><span className={"run-status "+run.status}>{run.status}</span></article>)}</div>}
+   </section>
+  </div>
+  {latestOutputs.length>0&&<section className="panel orchestrator-results"><div className="panel-head"><div><span className="eyebrow">AGENT OUTPUTS</span><h3>Hasil dari {latestOutputs.length} agen</h3></div><Sparkles size={18}/></div>{latestOutputs.map(output=><article className="orchestrator-output" key={output.agent_id}><b>{output.agent_name}</b><p>{output.response}</p></article>)}<small className="feature-footnote">Respons juga disimpan ke ruang Team Chat.</small></section>}
+  <div className="orchestrator-disclaimer"><AlertTriangle size={15}/><span>AI dapat keliru. Periksa hasil agen sebelum menjadi keputusan bisnis. Build 08 tidak menjalankan tindakan eksternal.</span></div>
+ </div>;
+}
