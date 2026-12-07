@@ -34,8 +34,9 @@ In the Supabase project, open **SQL Editor** and run the files in this order:
 4. `004_agent_governance_knowledge.sql`
 5. `005_private_team_chat.sql`
 6. `006_agent_runtime.sql`
+7. `007_agent_operations.sql`
 
-Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime. Migration 006 creates runtime settings (disabled by default), agent run history, and per-agent execution records.
+Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime. Migration 006 creates runtime settings (disabled by default), agent run history, and per-agent execution records. Migration 007 creates the manual Founder job queue and private notification inbox.
 
 ## 3. Create the Founder account
 
@@ -129,3 +130,11 @@ Apply `005_private_team_chat.sql` after migrations 001–004. It creates seven p
 2. In **Edge Functions → Secrets**, set `AI_PROVIDER_API_KEY` and `AI_PROVIDER_MODEL`. Optionally set `AI_PROVIDER_BASE_URL` for an OpenAI-compatible endpoint. Never put these secrets in GitHub repository Variables or frontend `VITE_*` variables.
 3. Open website → AI Orchestrator. Run provider health check. Only when provider is ready may the Founder turn on AI Runtime.
 4. The function validates the Founder session, uses a strict text-only prompt, and posts agent drafts into Team Chat. It has no tools for payments, publishing, external messages, or production changes.
+
+## Build 09 — Operations Center
+
+1. Apply `007_agent_operations.sql` after migration 006.
+2. Open Operations Center to add a task to the queue, select 1–3 agents, and choose a Team Chat room.
+3. When AI Runtime is enabled and provider health is ready, press **Jalankan** on a queued job. The server claims the job before processing to prevent duplicate execution.
+4. Review completion/failure notifications in the Founder Inbox. A queued job can be cancelled before it starts.
+5. Queue processing is manual in this release. No cron schedule or always-on worker is deployed.
