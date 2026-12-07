@@ -11,13 +11,14 @@ Fondasi aplikasi kantor pusat digital 4G NEXORA Group. Build mencakup dashboard 
 - Direktori agen, pencarian, serta uraian misi dan kemampuan.
 - Task Manager: mode demo browser atau database bersama ketika Supabase dikonfigurasi.
 - Approval Center: membuat permintaan, melengkapi detail, checklist kelengkapan, konfirmasi keputusan, alasan penolakan, filter, dan audit trail lokal (demo) atau server-side (Supabase).
-- Skema Supabase dan migrasi `001_virtual_hq_schema.sql`, `002_auth_and_security.sql`, serta `003_persistent_workspace.sql`, dan `004_agent_governance_knowledge.sql`, dan `005_private_team_chat.sql`, dan `006_agent_runtime.sql`.
+- Skema Supabase dan migrasi `001_virtual_hq_schema.sql`, `002_auth_and_security.sql`, serta `003_persistent_workspace.sql`, dan `004_agent_governance_knowledge.sql`, dan `005_private_team_chat.sql`, dan `006_agent_runtime.sql`, dan `007_agent_operations.sql`.
 - Founder email/password login gate dan verifikasi role dari `profiles` (aktif setelah konfigurasi Supabase).
 - **Build 04 — Agent Control Center:** konfigurasi mandat, tools yang diizinkan, larangan, dan aturan approval bagi 15 specialist agents + 6 shared agents. Runtime tetap nonaktif.
 - **Build 05 — Knowledge Base:** tambah, cari, edit, dan hapus dokumentasi teks internal dengan kategori, tag, serta tautan referensi; penyimpanan Supabase setelah migrasi 004.
 - **Build 06 — Executive Reports:** ringkasan metrik tugas dan approval serta ekspor CSV dari data yang tersedia.
 - **Build 07 — NEXORA Team Chat:** ruang chat privat Kantor Pusat dan enam ruang divisi, riwayat pesan, Supabase Realtime, roster agen, dan kontrol Founder. Mode demo menyimpan pesan hanya pada browser.
 - **Build 08 — AI Orchestrator:** backend Edge Function, pemanggilan provider OpenAI-compatible dari server, pemilihan 1–3 agen, catatan eksekusi, dan respons teks otomatis ke Team Chat. Runtime default nonaktif dan tanpa tools/tindakan eksternal.
+- **Build 09 — Operations Center:** antrean job AI, prioritas, proses manual oleh Founder, pembatalan job yang belum berjalan, dan pusat notifikasi internal.
 - RLS + database audit trigger pada `002_auth_and_security.sql`.
 - Panduan setup Supabase di `SUPABASE_SETUP.md`.
 
@@ -70,6 +71,8 @@ npm run preview
 - `ExecutiveReports.tsx` — laporan metrik operasional dan ekspor CSV.
 - `TeamChat.tsx` — percakapan grup internal Founder dan ruang divisi.
 - `AgentOrchestrator.tsx` — kontrol runtime, pemilihan agen, instruksi Founder, dan riwayat eksekusi.
+- `AgentOperations.tsx` — antrean job dan notification inbox Founder.
+- `007_agent_operations.sql` — queue jobs dan Founder notifications.
 - `supabase/functions/nexora-agent-orchestrator/index.ts` — server-side text-only AI orchestration.
 - `006_agent_runtime.sql` — pengaturan runtime default-off, agent runs dan per-agent steps.
 - `005_private_team_chat.sql` — tabel kanal/pesan, RLS Founder-only, guard pengirim, audit, dan Realtime.
