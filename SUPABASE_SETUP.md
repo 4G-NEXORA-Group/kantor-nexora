@@ -35,8 +35,9 @@ In the Supabase project, open **SQL Editor** and run the files in this order:
 5. `005_private_team_chat.sql`
 6. `006_agent_runtime.sql`
 7. `007_agent_operations.sql`
+8. `008_security_hardening.sql`
 
-Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime. Migration 006 creates runtime settings (disabled by default), agent run history, and per-agent execution records. Migration 007 creates the manual Founder job queue and private notification inbox.
+Migration 002 creates missing profile rows, makes new profiles default to `viewer`, sets up RLS policies and adds a database-side approval audit trigger. Migration 003 adds persistent workspace metadata, seeds 15 specialist agents and 6 shared roles as disabled blueprints, and enforces required information and single-decision rules inside the database. Migration 004 adds Founder-only agent governance configuration and the internal Knowledge Base. Migration 005 creates private chat rooms and messages with Founder-only row-level security, sender validation, audit metadata, and Supabase Realtime. Migration 006 creates runtime settings (disabled by default), agent run history, and per-agent execution records. Migration 007 creates the manual Founder job queue and private notification inbox. Migration 008 moves the role helper into a private schema, revokes direct API execution of trigger-only privileged functions, optimizes RLS helper calls, and indexes foreign keys. It does not enable any agent or AI Runtime.
 
 ## 3. Create the Founder account
 
