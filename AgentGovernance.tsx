@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { agents, sharedAgents } from "./agentRegistry";
 import type { Agent } from "./agentRegistry";
 import { supabase } from "./supabaseClient";
-import { Bot, CheckCircle2, Save, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { Bot, CheckCircle2, Save, Search, ShieldCheck } from "lucide-react";
 
 type AgentConfig = {
   scope: string;
@@ -56,6 +56,8 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   const [error,setError]=useState("");
   const selected=allAgents.find(a=>a.id===selectedId)??allAgents[0];
   const current=configs[selected.id]??defaultConfig(selected);
+  const configuredCount=Object.values(configs).filter(c=>c.configuration_status==="prepared").length;
+  const enabledCount=Object.values(configs).filter(c=>c.runtime_enabled===true).length;
   const filtered=useMemo(()=>allAgents.filter(a=>(a.name+" "+a.division+" "+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
   useEffect(()=>{
     let active=true;
@@ -77,7 +79,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
         for(const row of data??[]){
           const saved=row.configuration&&typeof row.configuration==="object"?row.configuration as Partial<AgentConfig>:{};
           const existing=base[row.id]??{scope:"",allowed_tools:"",restricted_actions:"",approval_rules:"",operating_notes:""};
-          base[row.id]={...existing,...saved,runtime_enabled:false};
+          base[row.id]={...existing,...saved,runtime_enabled:row.enabled===true};
         }
         setConfigs(base);
       }
@@ -92,7 +94,8 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   async function save(){
     setSaving(true);setError("");setNotice("");
-    const saved:AgentConfig={...current,configuration_status:"prepared",approval_mode:"founder_approval_required",runtime_enabled:false};
+    const agentEnabled=current.runtime_enabled===true;
+    const saved:AgentConfig={...current,configuration_status:"prepared",approval_mode:"founder_approval_required",runtime_enabled:agentEnabled};
     try{
       if(demoMode){
         const next={...configs,[selected.id]:saved};
@@ -100,17 +103,19 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
         setConfigs(next);
       }else{
         if(!supabase)throw new Error("Koneksi database belum tersedia.");
-        const {error:saveError}=await supabase.from("agent_registry").update({configuration:saved,enabled:false}).eq("id",selected.id);
+        const {error:saveError}=await supabase.from("agent_registry").update({configuration:saved,enabled:agentEnabled}).eq("id",selected.id);
         if(saveError)throw saveError;
         setConfigs(prev=>({...prev,[selected.id]:saved}));
       }
-      setNotice("Konfigurasi "+selected.name+" berhasil disimpan. Runtime tetap nonaktif.");
+      setNotice(agentEnabled
+        ?"Konfigurasi "+selected.name+" tersimpan dan agen diizinkan untuk AI Runtime. Runtime global tetap harus diaktifkan Founder."
+        :"Konfigurasi "+selected.name+" berhasil disimpan. Agen tetap nonaktif.");
     }catch(err){setError(err instanceof Error?err.message:"Konfigurasi gagal disimpan.");}
     finally{setSaving(false);}
   }
   return <div className="feature-page">
-    <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, ruang lingkup, tools yang diizinkan, serta batas persetujuan untuk 15 specialist agents dan 6 shared agents.</p></div>
-    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>Seluruh 21 profil masih blueprint. Penyimpanan konfigurasi tidak mengaktifkan runtime, pemanggilan AI, atau tindakan eksternal.</span></div><strong>21 BLUEPRINT</strong></div>
+    <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
+    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong></div>
     <div className="governance-layout">
       <section className="panel governance-directory">
         <div className="panel-head"><div><span className="eyebrow">AGENT DIRECTORY</span><h3>Daftar agen</h3></div><span className="feature-count">21</span></div>
@@ -118,7 +123,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
         <div className="governance-list">{filtered.map(agent=><button type="button" key={agent.id} className={selected.id===agent.id?"governance-item selected":"governance-item"} onClick={()=>setSelectedId(agent.id)}><span className="governance-avatar"><Bot size={16}/></span><span className="governance-item-text"><b>{agent.name}</b><small>{agent.division} · {agent.role}</small></span><span className="governance-state">{configs[agent.id]?.configuration_status==="prepared"?"CONFIGURED":"BLUEPRINT"}</span></button>)}</div>
       </section>
       <section className="panel governance-editor">
-        <div className="panel-head"><div><span className="eyebrow">AGENT CONFIGURATION</span><h3>{selected.name}</h3></div><span className="tag">RUNTIME OFF</span></div>
+        <div className="panel-head"><div><span className="eyebrow">AGENT CONFIGURATION</span><h3>{selected.name}</h3></div><span className="tag">RUNTIME {current.runtime_enabled===true?"ALLOWED":"OFF"}</span></div>
         <p className="governance-mission">{selected.mission}</p>
         {loading?<p className="muted">Memuat konfigurasi...</p>:<>
           <label className="feature-field"><span>Mandat dan ruang lingkup</span><textarea rows={3} value={current.scope} onChange={e=>changeField("scope",e.target.value)}/></label>
@@ -126,7 +131,8 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
           <label className="feature-field"><span>Batasan tindakan</span><textarea rows={3} value={current.restricted_actions} onChange={e=>changeField("restricted_actions",e.target.value)}/></label>
           <label className="feature-field"><span>Kategori yang wajib disetujui Founder</span><textarea rows={2} value={current.approval_rules} onChange={e=>changeField("approval_rules",e.target.value)}/></label>
           <label className="feature-field"><span>Catatan operasional</span><textarea rows={2} value={current.operating_notes} onChange={e=>changeField("operating_notes",e.target.value)}/></label>
-          <div className="governance-policy"><CheckCircle2 size={16}/><span>Mode persetujuan: <b>Founder approval required</b>. Runtime: <b>nonaktif</b>.</span></div>
+          <div className="runtime-setting-row"><div><b>Izinkan agen dipanggil oleh AI Runtime</b><small>Aktifkan hanya untuk agen yang sudah siap. Runtime global masih memerlukan persetujuan terpisah dari Founder.</small></div><input type="checkbox" checked={current.runtime_enabled===true} onChange={e=>setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),runtime_enabled:e.target.checked}}))} disabled={saving||loading}/></div>
+          <div className="governance-policy"><CheckCircle2 size={16}/><span>Mode persetujuan: <b>Founder approval required</b>. Tindakan sensitif tetap memerlukan keputusan Founder.</span></div>
           <div className="feature-actions"><button className="primary" onClick={()=>void save()} disabled={saving||loading}><Save size={15}/>{saving?"Menyimpan...":"Simpan konfigurasi"}</button><span className="feature-footnote">{demoMode?"Tersimpan di browser ini":"Tersimpan ke agent_registry Supabase"}</span></div>
         </>}
         {error&&<p className="feature-error">{error}</p>}{notice&&<p className="feature-success">{notice}</p>}
