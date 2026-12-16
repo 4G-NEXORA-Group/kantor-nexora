@@ -9,6 +9,7 @@ import TeamChat from './TeamChat';
 import AgentOrchestrator from './AgentOrchestrator';
 import AgentOperations from './AgentOperations';
 import FounderLogin from './FounderLogin';
+import PasswordRecovery from './PasswordRecovery';
 import FounderAccessScreen from './FounderAccessScreen';
 import { supabase } from './supabaseClient';
 import type { Session } from '@supabase/supabase-js';
@@ -54,6 +55,7 @@ export default function App(){
  const [founderProfile,setFounderProfile]=useState<FounderProfile|null>(null);
  const [profileLoading,setProfileLoading]=useState(false);
  const [profileError,setProfileError]=useState<string|null>(null);
+ const [passwordRecovery,setPasswordRecovery]=useState(false);
  useEffect(()=>{
   if(!supabase){setAuthReady(true);return;}
   let active=true;
@@ -65,8 +67,9 @@ export default function App(){
    if(!active)return;
    setAuthReady(true);
   });
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
    if(!active)return;
+   if(event==='PASSWORD_RECOVERY')setPasswordRecovery(true);
    setSession(nextSession);
    if(!nextSession){setFounderProfile(null);setProfileError(null);setProfileLoading(false);}
   });
@@ -96,6 +99,12 @@ export default function App(){
  }
  async function signOutFounder(){
   if(supabase)await supabase.auth.signOut();
+ }
+ async function requestPasswordReset(email:string):Promise<string|null>{
+  if(!supabase)return 'Konfigurasi Supabase belum tersedia.';
+  const redirectTo=new URL(import.meta.env.BASE_URL,window.location.origin).toString();
+  const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo});
+  return error?.message??null;
  }
  const founderAuthenticated=Boolean(supabase&&session?.user&&founderProfile?.role==='founder');
  const [tab,setTab]=useState('overview'); const [query,setQuery]=useState(''); const [selectedFloor,setSelectedFloor]=useState(1);
@@ -128,8 +137,9 @@ export default function App(){
  useEffect(()=>{if(!supabase||!founderAuthenticated)return;void refreshWorkspace();},[founderAuthenticated,session?.user?.id]);
  const filtered=useMemo(()=>agents.filter(a=>(a.name+' '+a.division+' '+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
  if(supabase){
+  if(passwordRecovery)return <PasswordRecovery onComplete={()=>setPasswordRecovery(false)}/>;
   if(!authReady)return <FounderAccessScreen title="Memeriksa sesi Founder" message="Menghubungkan ke layanan autentikasi dan memvalidasi sesi." loading/>;
-  if(!session)return <FounderLogin onSubmit={signInFounder}/>;
+  if(!session)return <FounderLogin onSubmit={signInFounder} onForgotPassword={requestPasswordReset}/>;
   if(profileLoading)return <FounderAccessScreen title="Memeriksa hak akses" message="Akun terautentikasi. Sistem sedang memeriksa role Founder pada database." loading email={session.user.email}/>;
   if(profileError||!founderProfile||founderProfile.role!=='founder')return <FounderAccessScreen title="Akses Founder belum diberikan" message={profileError||"Akun ini berhasil masuk, tetapi belum memiliki role Founder pada database. Minta administrator proyek menetapkan role Founder untuk akun yang benar."} email={session.user.email} onSignOut={signOutFounder}/>;
  }
