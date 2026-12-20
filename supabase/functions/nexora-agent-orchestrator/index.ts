@@ -83,7 +83,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1
   headers["Api-Revision"]="2026-05-20";
   // Low thinking keeps the model from spending the short output budget on hidden reasoning.
   // Background execution makes the API create request return quickly; the Edge Function polls the interaction.
-  payload={model:provider.model,system_instruction:system,input:userInput,store:false,background:true,generation_config:{thinking_level:"low",max_output_tokens:maxTokens}};
+  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{thinking_level:"low",max_output_tokens:maxTokens}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
    const textParts=(data?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text);
@@ -122,27 +122,10 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1
  if(!response.ok)throw new Error(providerError(data,response.status));
 
  if(provider.id==="gemini"){
-  const deadline=Date.now()+timeoutMs;
-  let status=typeof data?.status==="string"?data.status.toLowerCase():"";
-  const interactionId=typeof data?.id==="string"?data.id:"";
-  while((status==="in_progress"||status==="queued")&&interactionId&&Date.now()<deadline){
-   await new Promise(resolve=>setTimeout(resolve,1800));
-   const remaining=deadline-Date.now();
-   if(remaining<=0)break;
-   const poll=await fetch(provider.base+"/interactions/"+encodeURIComponent(interactionId),{
-    method:"GET",
-    headers:{"x-goog-api-key":provider.key,"Api-Revision":"2026-05-20"},
-    signal:AbortSignal.timeout(Math.min(9000,remaining))
-   });
-   const next=await read(poll);
-   if(!poll.ok)throw new Error(providerError(next,poll.status));
-   data=next;
-   status=typeof data?.status==="string"?data.status.toLowerCase():"";
-  }
-  if(status&&status!=="completed"){
+  const interactionStatus=typeof data?.status==="string"?data.status.toLowerCase():"";
+  if(interactionStatus&&interactionStatus!=="completed"){
    const detail=typeof data?.error?.message==="string"?data.error.message:Array.isArray(data?.errors)?data.errors.map((item:any)=>String(item?.message||item)).join("; "):"";
-   if(status==="in_progress"||status==="queued")throw new Error("Gemini masih memproses setelah "+Math.round(timeoutMs/1000)+" detik. Proses belum ditandai selesai; coba satu agen atau instruksi yang lebih ringkas.");
-   throw new Error("Gemini mengakhiri permintaan dengan status "+status+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.").slice(0,240));
+   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.").slice(0,240));
   }
  }else if(provider.id==="claude" && data?.stop_reason==="max_tokens"){
   throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
