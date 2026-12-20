@@ -16,6 +16,7 @@ const channels=[{id:"hq",name:"Kantor Pusat"},{id:"central",name:"Central Comman
 export default function AgentOrchestrator({demoMode,founderId,founderName}:{demoMode:boolean;founderId?:string;founderName:string}){
  const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[providerModel,setProviderModel]=useState("");
  const [provider,setProvider]=useState("gemini"),[configuredProviders,setConfiguredProviders]=useState<string[]>([]),[providerModels,setProviderModels]=useState<Record<string,string>>({});
+ const [providerDiagnostic,setProviderDiagnostic]=useState("");
  const [maximum,setMaximum]=useState(3),[agentOptions,setAgentOptions]=useState<AgentOption[]>(fallbackAgents),[selected,setSelected]=useState<string[]>([]);
  const [channelId,setChannelId]=useState("hq"),[prompt,setPrompt]=useState(""),[runs,setRuns]=useState<RunRow[]>([]);
  const [latestOutputs,setLatestOutputs]=useState<Array<{agent_id:string;agent_name:string;response:string}>>([]);
@@ -46,10 +47,13 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
    });
   }
   if(history.data)setRuns(history.data as RunRow[]);
+  const healthMessage=health.data?.health_error||health.error?.message||"";
   const available=Array.isArray(health.data?.configured_providers)?health.data.configured_providers as string[]:[];
   const models=(health.data?.provider_models??{}) as Record<string,string>;
   const preferred=available.includes(provider)?provider:(typeof health.data?.default_provider==="string"?health.data.default_provider:"gemini");
+  setProviderDiagnostic(typeof healthMessage==="string"?healthMessage:"");
   setConfiguredProviders(available);setProviderModels(models);setProvider(preferred);setProviderReady(available.includes(preferred));setProviderModel(models[preferred]??"");
+  if(healthMessage)setError("Pemeriksaan provider gagal: "+String(healthMessage));
   setLoading(false);
  }
  useEffect(()=>{void refresh()},[demoMode,founderId]);
@@ -90,7 +94,7 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
  }
  return <div className="feature-page">
   <div className="page-intro"><span className="eyebrow">BUILD 08 · AI RUNTIME & ORCHESTRATION</span><h2>4G AI Orchestrator</h2><p>Kirim satu instruksi kepada 1–3 agen yang sudah diizinkan Founder. Orchestrator menjalankan analisis teks dan menulis respons ke Team Chat.</p></div>
-  <div className={runtimeEnabled&&providerReady?"orchestrator-status ready":"orchestrator-status"}><div className="orchestrator-status-icon"><Cpu size={20}/></div><div className="orchestrator-status-copy"><b>{demoMode?"Database belum dihubungkan":runtimeEnabled?"AI Runtime aktif":"AI Runtime nonaktif"}</b><span>{demoMode?"Memerlukan Supabase, Edge Function, dan provider AI.":providerReady?(providerLabels[provider]||provider)+" tersedia · "+providerModel:"Provider "+(providerLabels[provider]||provider)+" belum siap atau secret belum tersedia."}</span></div><span className="orchestrator-status-tag">{runtimeEnabled&&providerReady?"READY":"SETUP REQUIRED"}</span></div>
+  <div className={runtimeEnabled&&providerReady?"orchestrator-status ready":"orchestrator-status"}><div className="orchestrator-status-icon"><Cpu size={20}/></div><div className="orchestrator-status-copy"><b>{demoMode?"Database belum dihubungkan":runtimeEnabled?"AI Runtime aktif":"AI Runtime nonaktif"}</b><span>{demoMode?"Memerlukan Supabase, Edge Function, dan provider AI.":providerDiagnostic?"Health check gagal · "+providerDiagnostic:providerReady?(providerLabels[provider]||provider)+" tersedia · "+providerModel:"Provider "+(providerLabels[provider]||provider)+" belum siap. Periksa Secrets dan jalankan refresh."}</span></div><span className="orchestrator-status-tag">{providerDiagnostic?"CHECK ERROR":runtimeEnabled&&providerReady?"READY":"SETUP REQUIRED"}</span></div>
   <div className="orchestrator-layout">
    <section className="panel orchestrator-compose"><div className="panel-head"><div><span className="eyebrow">FOUNDER COMMAND</span><h3>Instruksi untuk agen</h3></div><BrainCircuit size={20}/></div>
     <label className="feature-field"><span>Ruang Team Chat</span><select value={channelId} onChange={e=>setChannelId(e.target.value)}>{channels.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -107,7 +111,7 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
     <div className="runtime-setting-row"><div><b>AI Runtime</b><small>Aktifkan setelah provider dan minimal satu agen siap.</small></div><button className={runtimeEnabled?"runtime-toggle on":"runtime-toggle"} onClick={()=>void toggleRuntime()} disabled={saving||loading||demoMode||(!runtimeEnabled&&(!providerReady||enabledCount===0))} aria-label="Aktifkan atau nonaktifkan AI Runtime"><span/></button></div>
     <div className="runtime-setting-row"><div><b>Founder approval</b><small>Wajib untuk semua tindakan sensitif.</small></div><span className="runtime-required"><CheckCircle2 size={13}/> WAJIB</span></div>
     <div className="runtime-setting-row"><div><b>Batas agen per proses</b><small>Untuk menjaga biaya dan kualitas hasil.</small></div><strong>{maximum}</strong></div>
-    <div className="runtime-setting-row"><div><b>Provider key</b><small>Disimpan sebagai Edge Function Secret, bukan di browser.</small></div><span className={providerReady?"runtime-required":"runtime-missing"}>{providerReady?"TERSEDIA":"BELUM ADA"}</span></div>
+    <div className="runtime-setting-row"><div><b>Provider key</b><small>Disimpan sebagai Edge Function Secret, bukan di browser.</small></div><span className={providerReady?"runtime-required":"runtime-missing"}>{providerDiagnostic?"CHECK ERROR":providerReady?"TERSEDIA":"BELUM ADA"}</span></div>
     <div className="orchestrator-help"><CircleHelp size={15}/><p>Provider dan model dipilih di sini. Simpan API key masing-masing sebagai Supabase Edge Function Secret (misalnya <code>GEMINI_API_KEY</code> dan <code>GEMINI_MODEL</code>). API key tidak pernah dimasukkan di website. Sistem tidak berpindah provider atau menimbulkan tagihan otomatis.</p></div>
     <div className="panel-head orchestrator-history-head"><div><span className="eyebrow">EXECUTION HISTORY</span><h3>Proses terakhir</h3></div><span className="feature-count">{runs.length}</span></div>
     {loading?<p className="muted">Memuat riwayat...</p>:runs.length===0?<p className="muted">Belum ada proses agen.</p>:<div className="orchestrator-runs">{runs.map(run=><article className="orchestrator-run" key={run.id}><div><b>{run.summary||run.prompt.slice(0,90)}</b><small>{new Date(run.created_at).toLocaleString("id-ID")} · {run.response_count} respons</small></div><span className={"run-status "+run.status}>{run.status}</span></article>)}</div>}
