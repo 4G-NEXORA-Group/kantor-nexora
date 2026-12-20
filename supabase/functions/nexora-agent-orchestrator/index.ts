@@ -20,7 +20,7 @@ function providerConfigs():Record<ProviderId,ProviderConfig>{
  const openRouterKey=env("OPENROUTER_API_KEY")||env("AI_PROVIDER_API_KEY");
  const openRouterBase=env("OPENROUTER_BASE_URL")||env("AI_PROVIDER_BASE_URL","https://openrouter.ai/api/v1");
  return {
-  gemini:{id:"gemini",label:"Google Gemini",key:env("GEMINI_API_KEY"),model:env("GEMINI_MODEL","gemini-helium"),base:"https://generativelanguage.googleapis.com/v1beta"},
+  gemini:{id:"gemini",label:"Google Gemini",key:env("GEMINI_API_KEY"),model:env("GEMINI_MODEL","gemini-3.8-flash"),base:"https://generativelanguage.googleapis.com/v1beta"},
   openai:{id:"openai",label:"OpenAI / GPT",key:env("OPENAI_API_KEY"),model:env("OPENAI_MODEL"),base:env("OPENAI_BASE_URL","https://api.openai.com/v1")},
   claude:{id:"claude",label:"Anthropic Claude",key:env("ANTHROPIC_API_KEY"),model:env("ANTHROPIC_MODEL"),base:"https://api.anthropic.com/v1"},
   perplexity:{id:"perplexity",label:"Perplexity",key:env("PERPLEXITY_API_KEY"),model:env("PERPLEXITY_MODEL","sonar"),base:"https://api.perplexity.ai"},
@@ -56,7 +56,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
  let endpoint="",payload:Row={},extract:(data:any)=>string=()=> "";
  if(provider.id==="gemini"){
   endpoint=provider.base+"/interactions";
-  headers["x-goog-api-key"]=provider.key;headers["Api-Revision"]="2026-05-20";
+  headers["x-goog-api-key"]=provider.key;
   payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{temperature:0.3,max_output_tokens:900}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
@@ -92,13 +92,13 @@ Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:CORS});if(req.method!=="POST")return reply({error:"Method not allowed."},405);
  const url=env("SUPABASE_URL"),anon=env("SUPABASE_ANON_KEY"),service=env("SUPABASE_SERVICE_ROLE_KEY"),auth=req.headers.get("Authorization")||"",token=auth.replace(/^Bearer\s+/i,"").trim();
  if(!url||!anon||!service)return reply({error:"Supabase Edge Function secrets are incomplete."},500);if(!token)return reply({error:"Founder session is required."},401);
- let activeJob:string|null=null,activeRun:string|null=null,activeUser:string|null=null,activeRoom:string|null=null,activeTitle="";
+ let activeJob:string|null=null,activeRun:string|null=null,activeUser:string|null=null,activeRoom:string|null=null,activeTitle="",requestMode="";
  try{
   const ar=await fetch(url+"/auth/v1/user",{headers:{apikey:anon,Authorization:"Bearer "+token}}),user=await read(ar);
   if(!ar.ok||typeof user?.id!=="string")return reply({error:"Sesi tidak valid. Masuk kembali."},401);
   const profiles=await db<Row[]>(url,service,service,"profiles?id=eq."+encodeURIComponent(user.id)+"&select=id,role,display_name&limit=1"),profile=profiles?.[0];
   if(!profile||profile.role!=="founder")return reply({error:"Hanya Founder yang dapat menjalankan AI Orchestrator."},403);
-  const body=await req.json() as Row;
+  const body=await req.json() as Row;requestMode=typeof body.mode==="string"?body.mode:"";
   const settingsRows=await db<Row[]>(url,service,service,"agent_runtime_settings?id=eq.true&select=runtime_enabled,max_agents_per_run,max_runs_per_hour,require_founder_approval&limit=1"),settings=settingsRows?.[0];
   if(!settings)return reply({error:"Migration 006 belum dijalankan."},409);
   const configs=providerConfigs();
@@ -106,7 +106,7 @@ Deno.serve(async(req:Request)=>{
   const defaultProviderId:ProviderId=validProvider(defaultProviderIdRaw)?defaultProviderIdRaw:"gemini";
   const defaultConfig=configs[defaultProviderId];
   const available=providerSummary(configs);
-  if(body.mode==="health")return reply({ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval});
+  if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
   const requestedProvider=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
   if(!validProvider(requestedProvider))return reply({error:"Provider AI tidak dikenal."},400);
@@ -155,6 +155,8 @@ Deno.serve(async(req:Request)=>{
   return reply({ok:done,run_id:runId,provider:provider.label,model:provider.model,outputs,failures,message:done?outputs.length+" agen menyelesaikan draft internal menggunakan "+provider.label+".":"Proses agen gagal."},done?200:502);
  }catch(e){
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
+  console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));
+  if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
   if(activeJob&&activeUser){
    try{
     await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",run_id:activeRun,error_message:message.slice(0,1000),completed_at:new Date().toISOString()}});
