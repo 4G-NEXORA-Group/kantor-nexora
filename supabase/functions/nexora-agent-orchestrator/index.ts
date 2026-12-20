@@ -78,16 +78,18 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  const headers:Record<string,string>={"Content-Type":"application/json"};
  let endpoint="",payload:Row={},extract:(data:any)=>string=()=> "";
  if(provider.id==="gemini"){
-  endpoint=provider.base+"/interactions";
+  // Use the model's explicitly supported GenerateContent method and return normal candidate/usage data.
+  endpoint=provider.base+"/models/"+encodeURIComponent(provider.model)+":generateContent";
   headers["x-goog-api-key"]=provider.key;
-  headers["Api-Revision"]="2026-05-20";
-  // Low thinking keeps the model from spending the short output budget on hidden reasoning.
-  // Background execution makes the API create request return quickly; the Edge Function polls the interaction.
-  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{thinking_level:"low",max_output_tokens:maxTokens}};
+  payload={
+   systemInstruction:{parts:[{text:system}]},
+   contents:[{role:"user",parts:[{text:userInput}]}],
+   generationConfig:{thinkingConfig:{thinkingLevel:"LOW"},maxOutputTokens:maxTokens}
+  };
   extract=(data:any)=>{
-   if(typeof data?.output_text==="string")return data.output_text;
-   const textParts=(data?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text);
-   return textParts.join("\n");
+   const parts=data?.candidates?.[0]?.content?.parts;
+   if(!Array.isArray(parts))return "";
+   return parts.filter((part:any)=>typeof part?.text==="string").map((part:any)=>part.text).join("\n");
   };
  }else if(provider.id==="claude"){
   endpoint=provider.base+"/messages";
@@ -113,9 +115,14 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  let response:Response;
  try{
   const providerRequestStartedAt=Date.now();
-  if(provider.id==="gemini")console.info("gemini-inference-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
-  response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
-  if(provider.id==="gemini")console.info("gemini-inference-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
+  if(provider.id==="gemini"){
+   console.info("gemini-generate-content-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
+   // One request only: avoid duplicate generation/usage if the first request is merely slow.
+   response=await fetch(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
+   console.info("gemini-generate-content-http-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
+  }else{
+   response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
+  }
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
   if(/timed out|timeout|signal timed out/i.test(message)){
@@ -129,14 +136,14 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  if(!response.ok)throw new Error(providerError(data,response.status));
 
  if(provider.id==="gemini"){
-  const interactionStatus=typeof data?.status==="string"?data.status.toLowerCase():"";
-  if(interactionStatus&&interactionStatus!=="completed"){
-   const detail=typeof data?.error?.message==="string"?data.error.message:Array.isArray(data?.errors)?data.errors.map((item:any)=>String(item?.message||item)).join("; "):"";
-   const usage=data?.usage||{};
-   const usageSummary=" Token terpakai — input: "+String(usage.total_input_tokens??"tidak tersedia")+", output: "+String(usage.total_output_tokens??"tidak tersedia")+", thought: "+String(usage.total_thought_tokens??"tidak tersedia")+".";
-   const budgetHint=interactionStatus==="incomplete"&&Array.isArray(data?.errors)&&data.errors.length===0?" Kemungkinan batas max_output_tokens tercapai saat model berpikir atau menyusun jawaban.":"";
-   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.")+budgetHint+usageSummary);
-  }
+  const candidate=data?.candidates?.[0]||{};
+  const finishReason=typeof candidate?.finishReason==="string"?candidate.finishReason:"";
+  const usage=data?.usageMetadata||{};
+  const usageSummary=" Token — input: "+String(usage.promptTokenCount??"tidak tersedia")+", output: "+String(usage.candidatesTokenCount??"tidak tersedia")+", thought: "+String(usage.thoughtsTokenCount??"tidak tersedia")+".";
+  console.info("gemini-generate-content-result",JSON.stringify({model:provider.model,model_version:data?.modelVersion||"",finish_reason:finishReason||"not_reported",prompt_tokens:usage.promptTokenCount??null,output_tokens:usage.candidatesTokenCount??null,thought_tokens:usage.thoughtsTokenCount??null}));
+  if(finishReason==="MAX_TOKENS")throw new Error("Gemini menghentikan jawaban karena batas maxOutputTokens. "+usageSummary);
+  if(finishReason&&finishReason!=="STOP"&&finishReason!=="FINISH_REASON_UNSPECIFIED")throw new Error("Gemini tidak menyelesaikan jawaban (finishReason: "+finishReason+"). "+usageSummary);
+  if(data?.promptFeedback?.blockReason)throw new Error("Gemini memblokir prompt (blockReason: "+String(data.promptFeedback.blockReason)+").");
  }else if(provider.id==="claude" && data?.stop_reason==="max_tokens"){
   throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
  }else if((provider.id==="openai" || provider.id==="perplexity" || provider.id==="meta" || provider.id==="openrouter") && data?.choices?.[0]?.finish_reason==="length"){
