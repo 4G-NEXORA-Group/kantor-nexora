@@ -25,6 +25,8 @@ function unique(items:ChatMessage[]){const seen=new Set<string>();return items.f
 export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomChange}:{demoMode:boolean;founderId?:string;founderName:string;roomId:string;onRoomChange:(id:string)=>void}){
  const [messages,setMessages]=useState<ChatMessage[]>([]),[draft,setDraft]=useState("");
  const [loading,setLoading]=useState(true),[sending,setSending]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[showMembers,setShowMembers]=useState(false);
+ const [pilotStatuses,setPilotStatuses]=useState<Record<string,"tested"|"ready"|"blueprint">>({});
+ const [runtimeActive,setRuntimeActive]=useState(false);
  const endRef=useRef<HTMLDivElement|null>(null);
  const room=useMemo(()=>rooms.find(r=>r.id===roomId)??rooms[0],[roomId]);
  const members=useMemo(()=>room.members.filter(name=>name!=="Founder / CEO"),[room]);
@@ -44,6 +46,28 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
   }).subscribe();
   return()=>{active=false;void supabase?.removeChannel(channel)};
  },[demoMode,roomId]);
+ useEffect(()=>{
+  let active=true;
+  async function loadPilotStatus(){
+   if(demoMode||!supabase){if(active){setPilotStatuses({});setRuntimeActive(false)}return}
+   const [registryResult,settingsResult,stepsResult]=await Promise.all([
+    supabase.from("agent_registry").select("id,name,enabled").in("id",["web","media","sales"]),
+    supabase.from("agent_runtime_settings").select("runtime_enabled").eq("id",true).maybeSingle(),
+    supabase.from("agent_run_steps").select("agent_id,status,response_text").in("agent_id",["web","media","sales"]).eq("status","completed").order("created_at",{ascending:false}).limit(30)
+   ]);
+   if(!active)return;
+   const runtimeOk=!settingsResult.error&&settingsResult.data?.runtime_enabled===true;
+   setRuntimeActive(runtimeOk);
+   const successful=new Set((stepsResult.data??[]).filter(step=>typeof step.response_text==="string"&&step.response_text.trim().length>0).map(step=>step.agent_id));
+   const statuses:Record<string,"tested"|"ready"|"blueprint">={};
+   for(const agent of registryResult.data??[]){
+    statuses[agent.name]=agent.enabled&&runtimeOk?(successful.has(agent.id)?"tested":"ready"):"blueprint";
+   }
+   setPilotStatuses(statuses);
+  }
+  void loadPilotStatus();
+  return()=>{active=false};
+ },[demoMode]);
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth",block:"end"})},[messages,roomId]);
  async function send(){
   const content=draft.trim();if(!content||sending)return;
@@ -85,11 +109,11 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
      </div>)}
      <div ref={endRef}/>
     </div>
-    <div className="chat-composer-wrap">{notice&&<div className="chat-notice">{notice}</div>}<div className="chat-composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={keyDown} placeholder={"Kirim pesan ke "+room.name+"..."} rows={2} maxLength={4000} disabled={sending||loading}/><div className="chat-composer-footer"><span>Enter untuk kirim · Shift + Enter untuk baris baru · {draft.length}/4000</span><button onClick={()=>void send()} disabled={!draft.trim()||sending||loading}><Send size={15}/>{sending?"Mengirim...":"Kirim"}</button></div></div><div className="chat-runtime-note"><CircleHelp size={13}/><span>21 agen saat ini adalah blueprint. Balasan otomatis dan diskusi antaragen akan diaktifkan setelah AI runtime dan orchestrator dibangun.</span></div></div>
+    <div className="chat-composer-wrap">{notice&&<div className="chat-notice">{notice}</div>}<div className="chat-composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={keyDown} placeholder={"Kirim pesan ke "+room.name+"..."} rows={2} maxLength={4000} disabled={sending||loading}/><div className="chat-composer-footer"><span>Enter untuk kirim · Shift + Enter untuk baris baru · {draft.length}/4000</span><button onClick={()=>void send()} disabled={!draft.trim()||sending||loading}><Send size={15}/>{sending?"Mengirim...":"Kirim"}</button></div></div><div className="chat-runtime-note"><CircleHelp size={13}/><span>{demoMode?"Mode demo: pesan hanya tersimpan di browser ini.":runtimeActive?"AI Runtime aktif untuk agen pilot yang diizinkan. Pesan di Team Chat hanya disimpan sebagai percakapan; jalankan instruksi melalui 4G AI Orchestrator. Diskusi otomatis antaragen belum diaktifkan.":"AI Runtime belum aktif. Pesan di Team Chat hanya disimpan dan tidak otomatis menjalankan agen."}</span></div></div>
    </section>
    <aside className={showMembers?"chat-members open":"chat-members"}><div className="chat-members-head"><div><span className="eyebrow">ROOM PARTICIPANTS</span><h3>Anggota ruang</h3></div><button onClick={()=>setShowMembers(false)} aria-label="Tutup anggota">×</button></div>
     <div className="chat-founder-card"><span className="chat-member-avatar founder">FR</span><div><b>Founder / CEO</b><small>Anda · Admin ruang</small></div><span className="chat-admin-pill">OWNER</span></div>
-    <div className="chat-member-list">{members.map((name,i)=><div className="chat-member" key={name+"-"+i}><span className="chat-member-avatar"><Bot size={15}/></span><div><b>{name}</b><small>Blueprint · belum aktif</small></div><span className="chat-presence-off"/></div>)}</div>
+    <div className="chat-member-list">{members.map((name,i)=>{const status=pilotStatuses[name]??"blueprint";const isPilot=status!=="blueprint";const label=status==="tested"?"Pilot runtime · sudah diuji":status==="ready"?"Pilot runtime · siap dipanggil":"Blueprint · belum aktif";return <div className="chat-member" key={name+"-"+i}><span className="chat-member-avatar"><Bot size={15}/></span><div><b>{name}</b><small>{label}</small></div><span className="chat-presence-off" style={isPilot?{background:"#68d8c5",boxShadow:"0 0 8px #68d8c5"}:undefined}/></div>})}</div>
     <div className="chat-members-foot"><LockKeyhole size={14}/><span>Hanya Founder dapat mengelola ruang pada versi ini.</span></div>
    </aside>
   </div>
