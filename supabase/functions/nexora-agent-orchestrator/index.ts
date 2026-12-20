@@ -201,7 +201,8 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
    const stepId=stepRows?.[0]?.id;
    try{
     const agentConfiguration=agent.configuration||{};
-    const assignedProviderId=validProvider(agentConfiguration.provider_id)?agentConfiguration.provider_id:defaultProviderId;
+    const configuredProviderValue:unknown=agentConfiguration.provider_id;
+    const assignedProviderId:ProviderId=validProvider(configuredProviderValue)?configuredProviderValue:defaultProviderId;
     const baseProvider=providers[assignedProviderId];
     const assignedModel=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
     const agentProvider={...baseProvider,model:assignedModel};
@@ -332,7 +333,8 @@ Deno.serve(async(req:Request)=>{
   const selected=await Promise.all(agentIds.map(async id=>{const a=await db<Row[]>(url,service,service,"agent_registry?id=eq."+encodeURIComponent(id)+"&select=id,name,role_title,mission,configuration,enabled&limit=1");if(!a?.[0])throw new Error("Agen "+id+" tidak ditemukan.");if(a[0].enabled!==true)throw new Error("Agen "+id+" masih berstatus blueprint/nonaktif. Aktifkan secara eksplisit melalui Agent Governance sebelum digunakan.");return a[0]}));
   const routing=selected.map(agent=>{
    const agentConfiguration=agent.configuration||{};
-   const providerId=validProvider(agentConfiguration.provider_id)?agentConfiguration.provider_id:defaultProviderId;
+   const configuredProviderValue:unknown=agentConfiguration.provider_id;
+   const providerId:ProviderId=validProvider(configuredProviderValue)?configuredProviderValue:defaultProviderId;
    const baseProvider=configs[providerId];
    const model=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
    if(!baseProvider.key)throw new Error(agent.name+" diarahkan ke "+baseProvider.label+", tetapi API key provider itu belum disimpan di Supabase Edge Function Secrets. Agen belum dijalankan dan tidak ada perpindahan provider otomatis.");
