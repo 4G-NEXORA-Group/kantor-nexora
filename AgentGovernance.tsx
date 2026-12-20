@@ -10,6 +10,8 @@ type AgentConfig = {
   restricted_actions: string;
   approval_rules: string;
   operating_notes: string;
+  provider_id?: string;
+  provider_model?: string;
   configuration_status?: string;
   approval_mode?: string;
   runtime_enabled?: boolean;
@@ -35,8 +37,41 @@ const allAgents: Agent[] = [
   }))
 ];
 const STORAGE_KEY="4g-nexora-agent-governance-v1";
+const providerAssignments:Record<string,{provider_id:string;provider_model:string}>={
+  central:{provider_id:"openrouter",provider_model:"openrouter/free"},
+  web:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
+  media:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
+  sales:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  automation:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
+  systems:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
+  saas:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  cloud:{provider_id:"claude",provider_model:"claude-haiku-5-5"},
+  academy:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
+  property:{provider_id:"perplexity",provider_model:"sonar"},
+  fnb:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
+  ride:{provider_id:"perplexity",provider_model:"sonar"},
+  student:{provider_id:"meta",provider_model:"meta-llama/llama-3.3-70b-instruct:free"},
+  business:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  commerce:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  shared_ceo_assistant:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  shared_operations_manager:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  shared_finance_controller:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  shared_qa:{provider_id:"claude",provider_model:"claude-haiku-5-5"},
+  shared_research:{provider_id:"perplexity",provider_model:"sonar"},
+  shared_security:{provider_id:"claude",provider_model:"claude-sonnet-5-5"}
+};
+const providerOptions=[
+  {id:"gemini",label:"Google Gemini"},
+  {id:"openai",label:"OpenAI / GPT"},
+  {id:"claude",label:"Anthropic Claude"},
+  {id:"perplexity",label:"Perplexity"},
+  {id:"meta",label:"Meta Llama (via OpenRouter)"},
+  {id:"openrouter",label:"OpenRouter"}
+];
 function defaultConfig(agent:Agent):AgentConfig{
+  const routing=providerAssignments[agent.id]??{provider_id:"gemini",provider_model:"gemini-3.8-flash"};
   return {
+    ...routing,
     scope:agent.mission,
     allowed_tools:agent.capabilities.join(", "),
     restricted_actions:"Publikasi eksternal, transaksi/pembelian, pengiriman pesan eksternal, perubahan produksi, dan akses data sensitif tanpa otorisasi.",
@@ -130,6 +165,9 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
           <label className="feature-field"><span>Tools / kemampuan yang diizinkan</span><textarea rows={3} value={current.allowed_tools} onChange={e=>changeField("allowed_tools",e.target.value)}/></label>
           <label className="feature-field"><span>Batasan tindakan</span><textarea rows={3} value={current.restricted_actions} onChange={e=>changeField("restricted_actions",e.target.value)}/></label>
           <label className="feature-field"><span>Kategori yang wajib disetujui Founder</span><textarea rows={2} value={current.approval_rules} onChange={e=>changeField("approval_rules",e.target.value)}/></label>
+          <label className="feature-field"><span>Provider khusus agen</span><select value={current.provider_id??"gemini"} onChange={e=>changeField("provider_id",e.target.value)}>{providerOptions.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+          <label className="feature-field"><span>Model ID untuk agen ini</span><input value={current.provider_model??""} onChange={e=>changeField("provider_model",e.target.value)} placeholder="Contoh: gemini-3.8-flash / gpt-6-luna"/></label>
+          <p className="feature-footnote">Routing disimpan per agen. API key tetap hanya berada di Supabase Edge Function Secrets. Agen tidak akan berpindah ke provider lain otomatis.</p>
           <label className="feature-field"><span>Catatan operasional</span><textarea rows={2} value={current.operating_notes} onChange={e=>changeField("operating_notes",e.target.value)}/></label>
           <div className="runtime-setting-row"><div><b>Izinkan agen dipanggil oleh AI Runtime</b><small>Aktifkan hanya untuk agen yang sudah siap. Runtime global masih memerlukan persetujuan terpisah dari Founder.</small></div><input type="checkbox" checked={current.runtime_enabled===true} onChange={e=>setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),runtime_enabled:e.target.checked}}))} disabled={saving||loading}/></div>
           <div className="governance-policy"><CheckCircle2 size={16}/><span>Mode persetujuan: <b>Founder approval required</b>. Tindakan sensitif tetap memerlukan keputusan Founder.</span></div>
