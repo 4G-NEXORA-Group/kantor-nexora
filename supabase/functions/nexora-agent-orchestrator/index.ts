@@ -20,7 +20,7 @@ function providerConfigs():Record<ProviderId,ProviderConfig>{
  const openRouterKey=env("OPENROUTER_API_KEY")||env("AI_PROVIDER_API_KEY");
  const openRouterBase=env("OPENROUTER_BASE_URL")||env("AI_PROVIDER_BASE_URL","https://openrouter.ai/api/v1");
  return {
-  gemini:{id:"gemini",label:"Google Gemini",key:env("GEMINI_API_KEY"),model:env("GEMINI_MODEL","gemini-3.8-flash"),base:"https://generativelanguage.googleapis.com/v1beta"},
+  gemini:{id:"gemini",label:"Google Gemini",key:env("GEMINI_API_KEY"),model:env("GEMINI_MODEL","gemini-helium"),base:"https://generativelanguage.googleapis.com/v1beta"},
   openai:{id:"openai",label:"OpenAI / GPT",key:env("OPENAI_API_KEY"),model:env("OPENAI_MODEL"),base:env("OPENAI_BASE_URL","https://api.openai.com/v1")},
   claude:{id:"claude",label:"Anthropic Claude",key:env("ANTHROPIC_API_KEY"),model:env("ANTHROPIC_MODEL"),base:"https://api.anthropic.com/v1"},
   perplexity:{id:"perplexity",label:"Perplexity",key:env("PERPLEXITY_API_KEY"),model:env("PERPLEXITY_MODEL","sonar"),base:"https://api.perplexity.ai"},
@@ -56,7 +56,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
  let endpoint="",payload:Row={},extract:(data:any)=>string=()=> "";
  if(provider.id==="gemini"){
   endpoint=provider.base+"/interactions";
-  headers["x-goog-api-key"]=provider.key;
+  headers["x-goog-api-key"]=provider.key;headers["Api-Revision"]="2026-05-20";
   payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{temperature:0.3,max_output_tokens:900}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
