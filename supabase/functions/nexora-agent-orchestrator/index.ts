@@ -101,7 +101,7 @@ Deno.serve(async(req:Request)=>{
   // This avoids requiring elevated service-role privileges for a self-profile lookup.
   const profiles=await db<Row[]>(url,anon,token,"profiles?id=eq."+encodeURIComponent(user.id)+"&select=id,role,display_name&limit=1"),profile=profiles?.[0];
   if(!profile||profile.role!=="founder")return reply({error:"Hanya Founder yang dapat menjalankan AI Orchestrator."},403);
-  const settingsRows=await db<Row[]>(url,service,service,"agent_runtime_settings?id=eq.true&select=runtime_enabled,max_agents_per_run,max_runs_per_hour,require_founder_approval&limit=1"),settings=settingsRows?.[0];
+  const settingsRows=await db<Row[]>(url,anon,token,"agent_runtime_settings?id=eq.true&select=runtime_enabled,max_agents_per_run,max_runs_per_hour,require_founder_approval&limit=1"),settings=settingsRows?.[0];
   if(!settings)return reply({error:"Migration 006 belum dijalankan."},409);
   const configs=providerConfigs();
   const defaultProviderIdRaw=env("AI_PRIMARY_PROVIDER","gemini").toLowerCase();
