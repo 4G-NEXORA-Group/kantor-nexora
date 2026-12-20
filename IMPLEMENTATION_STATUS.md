@@ -137,3 +137,20 @@ Status koneksi:
 4. Founder secara sadar mengaktifkan AI Runtime untuk uji satu prompt internal sintetis.
 5. Periksa respons Team Chat, riwayat run, log penggunaan Gemini di AI Studio, serta pastikan tidak ada prompt berisi data sensitif.
 6. Jika provider mengembalikan 403/429, jangan aktifkan billing; catat error code/message tanpa membagikan API key dan periksa proyek serta rate limit di AI Studio.
+## 10. Diagnosis provider health check dan koreksi model — 20 Desember 2026
+
+- Founder melaporkan UI menampilkan semua provider BELUM DIATUR.
+- Supabase logs menunjukkan permintaan POST mode health ke `nexora-agent-orchestrator` menerima HTTP 400. UI sebelumnya mengabaikan `health.error` dan menampilkan pesan umum seolah-olah secret belum tersedia; hal ini sudah diperbaiki agar diagnostic error terlihat.
+- Edge Function dinaikkan ke versi 6. Health endpoint kini mengembalikan diagnostic non-secret untuk health failure dan presence booleans bagi Gemini API key/model tanpa mengembalikan nilainya.
+- Error health disimpan ke log tanpa mencatat API key, token, prompt, atau nilai secret.
+- Default model diperbaiki dari `gemini-helium` ke `gemini-3.8-flash`. Google menyatakan Gemini Helium hanya tersedia untuk enterprise customers terverifikasi di wilayah tertentu; Gemini 3.8 Flash digunakan sebagai contoh pada panduan Interactions API dengan API key.
+- Header Api-Revision yang sebelumnya ditambahkan dihapus; adapter Gemini tetap menggunakan `x-goog-api-key`, Interactions API, dan `store:false`.
+- AI Runtime tetap OFF; semua 21 agen tetap nonaktif.
+
+### Verifikasi selanjutnya
+
+1. Selesai deployment website dengan UI diagnostic baru.
+2. Founder melakukan hard refresh dan menekan refresh AI Orchestrator.
+3. Periksa pesan diagnostik yang tampil. Jika health check berhasil, `gemini_api_key_present` harus true, `gemini_model` harus gemini-3.8-flash, dan configured provider list harus memuat gemini.
+4. Jika key presence false, periksa ulang hanya nama secret dan proyek Supabase. Jangan kirim API key.
+5. Jika key presence true tetapi generation gagal, periksa error Google API dan kuota/eligibility Free Tier tanpa mengaktifkan billing.
