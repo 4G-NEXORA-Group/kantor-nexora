@@ -60,7 +60,7 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
-async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=900,timeoutMs=35000){
+async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1200,timeoutMs=40000){
  const c=a.configuration||{};
  const system=[
   "Identitas: "+a.name+". Jabatan: "+a.role_title+". Misi: "+a.mission+".",
@@ -80,7 +80,10 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
  if(provider.id==="gemini"){
   endpoint=provider.base+"/interactions";
   headers["x-goog-api-key"]=provider.key;
-  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{max_output_tokens:maxTokens}};
+  headers["Api-Revision"]="2026-05-20";
+  // Low thinking keeps the model from spending the short output budget on hidden reasoning.
+  // Background execution makes the API create request return quickly; the Edge Function polls the interaction.
+  payload={model:provider.model,system_instruction:system,input:userInput,store:false,background:true,generation_config:{thinking_level:"low",max_output_tokens:maxTokens}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
    const textParts=(data?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text);
@@ -106,21 +109,113 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
    return "";
   };
  }
- // Leave wall-clock headroom for the remaining sequential pilot agents on Supabase Free (150s request ceiling).
- const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
- const data=await read(r);if(!r.ok)throw new Error(providerError(data,r.status));
- if(provider.id==="gemini"){
-  const interactionStatus=typeof data?.status==="string"?data.status.toLowerCase():"";
-  if(interactionStatus && interactionStatus!=="completed"){
-   const detail=typeof data?.error?.message==="string"?data.error.message:"";
-   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". Respons belum lengkap dan tidak disimpan sebagai hasil agen."+(detail?" Detail: "+detail.slice(0,180):""));
-  }
+
+ let response:Response;
+ try{
+  response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
+ }catch(error){
+  const message=error instanceof Error?error.message:String(error);
+  if(/timed out|timeout|signal timed out/i.test(message))throw new Error(provider.label+" tidak memulai respons dalam "+Math.round(timeoutMs/1000)+" detik. Coba jalankan satu agen terlebih dahulu.");
+  throw error;
  }
- if(provider.id==="claude" && data?.stop_reason==="max_tokens")throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
- if((provider.id==="openai" || provider.id==="perplexity" || provider.id==="meta" || provider.id==="openrouter") && data?.choices?.[0]?.finish_reason==="length")throw new Error("Provider menghentikan jawaban karena batas token; respons belum lengkap.");
+ let data=await read(response);
+ if(!response.ok)throw new Error(providerError(data,response.status));
+
+ if(provider.id==="gemini"){
+  const deadline=Date.now()+timeoutMs;
+  let status=typeof data?.status==="string"?data.status.toLowerCase():"";
+  const interactionId=typeof data?.id==="string"?data.id:"";
+  while((status==="in_progress"||status==="queued")&&interactionId&&Date.now()<deadline){
+   await new Promise(resolve=>setTimeout(resolve,1800));
+   const remaining=deadline-Date.now();
+   if(remaining<=0)break;
+   const poll=await fetch(provider.base+"/interactions/"+encodeURIComponent(interactionId),{
+    method:"GET",
+    headers:{"x-goog-api-key":provider.key,"Api-Revision":"2026-05-20"},
+    signal:AbortSignal.timeout(Math.min(9000,remaining))
+   });
+   const next=await read(poll);
+   if(!poll.ok)throw new Error(providerError(next,poll.status));
+   data=next;
+   status=typeof data?.status==="string"?data.status.toLowerCase():"";
+  }
+  if(status&&status!=="completed"){
+   const detail=typeof data?.error?.message==="string"?data.error.message:Array.isArray(data?.errors)?data.errors.map((item:any)=>String(item?.message||item)).join("; "):"";
+   if(status==="in_progress"||status==="queued")throw new Error("Gemini masih memproses setelah "+Math.round(timeoutMs/1000)+" detik. Proses belum ditandai selesai; coba satu agen atau instruksi yang lebih ringkas.");
+   throw new Error("Gemini mengakhiri permintaan dengan status "+status+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.").slice(0,240));
+  }
+ }else if(provider.id==="claude" && data?.stop_reason==="max_tokens"){
+  throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
+ }else if((provider.id==="openai" || provider.id==="perplexity" || provider.id==="meta" || provider.id==="openrouter") && data?.choices?.[0]?.finish_reason==="length"){
+  throw new Error("Provider menghentikan jawaban karena batas token; respons belum lengkap.");
+ }
  const answer=extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
  return answer.trim().slice(0,12000);
 }
+
+type AgentRunExecution={
+ url:string;anon:string;token:string;service:string;founderId:string;founderEmail:string;founderName:string;
+ room:string;prompt:string;context:Row[];selected:Row[];provider:ProviderConfig;runId:string;
+ activeJob:string|null;activeRoom:string|null;activeTitle:string;attempts:number;
+};
+
+async function processAgentRun(args:AgentRunExecution):Promise<void>{
+ const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,provider,runId,activeJob,activeRoom,activeTitle,attempts}=args;
+ const context=[...args.context],outputs:Row[]=[],failures:string[]=[];
+ const wallDeadline=Date.now()+132000;
+ const perAgentTimeoutMs=selected.length===1?85000:selected.length===2?57000:39000;
+ try{
+  for(const agent of selected){
+   if(Date.now()>wallDeadline-12000){
+    failures.push(agent.name+": waktu kerja background hampir habis; agen ini belum dijalankan agar status dapat tersimpan dengan aman.");
+    break;
+   }
+   const stepRows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:agent.id,status:"running"}]});
+   const stepId=stepRows?.[0]?.id;
+   try{
+    const remaining=Math.max(10000,wallDeadline-Date.now()-8000);
+    const answer=await ask(agent,prompt,context,provider,1200,Math.min(perAgentTimeoutMs,remaining));
+    if(prompt.length>500&&answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
+    await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:agent.name,content:answer}]});
+    try{
+     await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:"agent_chat_message",title:agent.name+" mengirim pesan",body:answer.slice(0,300),channel_id:room,related_run_id:runId}]});
+    }catch(notificationError){console.error("founder-chat-notification",notificationError instanceof Error?notificationError.message:"insert failed")}
+    const gmailWebhookUrl=env("FOUNDER_GMAIL_WEBHOOK_URL"),gmailWebhookToken=env("FOUNDER_GMAIL_WEBHOOK_TOKEN");
+    if(gmailWebhookUrl&&gmailWebhookToken&&founderEmail){
+     const roomLabel=({hq:"Kantor Pusat",central:"Central Command",digital:"Digital Studio",technology:"Technology & Systems",commercial:"Commercial & Sales",ventures:"Business Ventures",knowledge:"Knowledge & Intelligence"} as Record<string,string>)[room]||room;
+     const emailBody="Founder 4G NEXORA,\n\n"+agent.name+" mengirim pesan ke grup "+roomLabel+".\n\n"+answer.slice(0,9000)+"\n\nBuka ruang Team Chat: https://4g-nexora-group.github.io/kantor-nexora/";
+     // @ts-ignore Supabase Edge Runtime exposes waitUntil for background email delivery.
+     EdgeRuntime.waitUntil(sendFounderEmail(gmailWebhookUrl,gmailWebhookToken,founderEmail,"[4G NEXORA] "+agent.name+" · "+roomLabel,emailBody));
+    }
+    if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"completed",response_text:answer,completed_at:new Date().toISOString()}});
+    outputs.push({agent_id:agent.id,agent_name:agent.name,response:answer});
+    context.push({sender_type:"agent",sender_name:agent.name,content:answer});
+   }catch(error){
+    const message=error instanceof Error?error.message:"Agent failed.";
+    failures.push(agent.name+": "+message.slice(0,250));
+    if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:message.slice(0,350),completed_at:new Date().toISOString()}});
+   }
+  }
+  const done=outputs.length>0,finalStatus=done?"completed":"failed";
+  await db(url,service,service,"agent_runs?id=eq."+encodeURIComponent(runId),{method:"PATCH",prefer:"return=minimal",body:{status:finalStatus,response_count:outputs.length,summary:done?outputs.length+" agen memberikan respons internal.":"Tidak ada agen yang berhasil merespons.",error_message:failures.join("\n").slice(0,1500),completed_at:new Date().toISOString()}});
+  if(activeJob){
+   await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:finalStatus,run_id:runId,attempts,error_message:failures.join("\n").slice(0,1200),completed_at:new Date().toISOString()}});
+   await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:done?"agent_job_completed":"agent_job_failed",title:done?"Pekerjaan AI selesai":"Pekerjaan AI gagal",body:activeTitle+" — "+(done?outputs.length+" agen memberikan respons.":"Periksa konfigurasi provider dan riwayat proses."),channel_id:activeRoom,related_run_id:runId}]});
+  }
+ }catch(error){
+  const message=(error instanceof Error?error.message:"Background agent run failed.").slice(0,800);
+  console.error("nexora-agent-background-run",JSON.stringify({run_id:runId,error:message}));
+  try{
+   await db(url,service,service,"agent_runs?id=eq."+encodeURIComponent(runId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",response_count:outputs.length,summary:outputs.length+" agen memberikan respons sebelum proses gagal.",error_message:message,completed_at:new Date().toISOString()}});
+   await db(url,service,service,"agent_run_steps?run_id=eq."+encodeURIComponent(runId)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:message,completed_at:new Date().toISOString()}});
+   if(activeJob){
+    await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",run_id:runId,attempts,error_message:message,completed_at:new Date().toISOString()}});
+    await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:"agent_job_failed",title:"Pekerjaan AI gagal",body:activeTitle+" — "+message.slice(0,250),channel_id:activeRoom,related_run_id:runId}]});
+   }
+  }catch(saveError){console.error("nexora-agent-background-audit",saveError instanceof Error?saveError.message:"failed to persist background error")}
+ }
+}
+
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:CORS});if(req.method!=="POST")return reply({error:"Method not allowed."},405);
  const url=env("SUPABASE_URL"),anon=env("SUPABASE_ANON_KEY"),service=env("SUPABASE_SERVICE_ROLE_KEY"),auth=req.headers.get("Authorization")||"",token=auth.replace(/^Bearer\s+/i,"").trim();
@@ -155,23 +250,8 @@ Deno.serve(async(req:Request)=>{
    if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
    const testConfig=configs[testProviderId];
    if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum dikonfigurasi. Tidak ada perpindahan otomatis ke provider berbayar."},503);
-   let testResponse="";
-   if(testProviderId==="gemini"){
-    const testPayload={model:testConfig.model,input:"Balas tepat dengan frasa: KONEKSI BERHASIL.",store:false,generation_config:{max_output_tokens:64}};
-    let testRes:Response;
-    try{
-     testRes=await fetchWithTransientRetry(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(75000),body:JSON.stringify(testPayload)});
-    }catch(e){
-     const timeoutMessage=e instanceof Error?e.message:String(e);
-     if(/timed out|timeout/i.test(timeoutMessage))throw new Error("Gemini tidak merespons dalam 75 detik. Sesi Founder dan database sudah lolos; yang terlambat adalah respons model. Tidak ada agen yang dijalankan.");
-     throw e;
-    }
-    const testData=await read(testRes);if(!testRes.ok)throw new Error(providerError(testData,testRes.status));
-    testResponse=typeof testData?.output_text==="string"?testData.output_text:(testData?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text).join("\\n");
-   }else{
-    const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
-    testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,64);
-   }
+   const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
+   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,128,30000);
    if(!testResponse.trim())throw new Error("Provider "+testConfig.label+" merespons tanpa teks. Periksa status dan format output provider.");
    return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180)});
   }
@@ -205,36 +285,16 @@ Deno.serve(async(req:Request)=>{
   const runId=runRows?.[0]?.id;if(!runId)throw new Error("Run record tidak dapat dibuat.");activeRun=runId;
   const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
-  const context=(prior||[]).reverse(),outputs:Row[]=[],failures:string[]=[];
-  // Give a single-agent task a longer window; keep multi-agent runs inside the Supabase Free request ceiling.
-  const agentTimeoutMs=selected.length===1?120000:selected.length===2?55000:35000;
-  for(const a of selected){
-   const rows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:a.id,status:"running"}]}),stepId=rows?.[0]?.id;
-   try{
-    const answer=await ask(a,prompt,context,provider,900,agentTimeoutMs);
-    if(prompt.length>500 && answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
-    await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:a.name,content:answer}]});
-    try{
-     await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:user.id,notification_type:"agent_chat_message",title:a.name+" mengirim pesan",body:answer.slice(0,300),channel_id:room,related_run_id:runId}]});
-    }catch(notificationError){console.error("founder-chat-notification",notificationError instanceof Error?notificationError.message:"insert failed")}
-    const gmailWebhookUrl=env("FOUNDER_GMAIL_WEBHOOK_URL"),gmailWebhookToken=env("FOUNDER_GMAIL_WEBHOOK_TOKEN");
-    if(gmailWebhookUrl&&gmailWebhookToken&&founderEmail){
-     const roomLabel=({hq:"Kantor Pusat",central:"Central Command",digital:"Digital Studio",technology:"Technology & Systems",commercial:"Commercial & Sales",ventures:"Business Ventures",knowledge:"Knowledge & Intelligence"} as Record<string,string>)[room]||room;
-     const emailBody="Founder 4G NEXORA,\\n\\n"+a.name+" mengirim pesan ke grup "+roomLabel+".\\n\\n"+answer.slice(0,9000)+"\\n\\nBuka ruang Team Chat: https://4g-nexora-group.github.io/kantor-nexora/";
-     // @ts-ignore Supabase Edge Runtime exposes waitUntil for background email delivery.
-     EdgeRuntime.waitUntil(sendFounderEmail(gmailWebhookUrl,gmailWebhookToken,founderEmail,"[4G NEXORA] "+a.name+" · "+roomLabel,emailBody));
-    }
-    if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"completed",response_text:answer,completed_at:new Date().toISOString()}});
-    outputs.push({agent_id:a.id,agent_name:a.name,response:answer});context.push({sender_type:"agent",sender_name:a.name,content:answer});
-   }catch(e){const msg=e instanceof Error?e.message:"Agent failed.";failures.push(a.name+": "+msg.slice(0,250));if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:msg.slice(0,350),completed_at:new Date().toISOString()}})}
-  }
-  const done=outputs.length>0,finalStatus=done?"completed":"failed";
-  await db(url,service,service,"agent_runs?id=eq."+encodeURIComponent(runId),{method:"PATCH",prefer:"return=minimal",body:{status:finalStatus,response_count:outputs.length,summary:done?outputs.length+" agen memberikan respons internal.":"Tidak ada agen yang berhasil merespons.",error_message:failures.join("\n").slice(0,1500),completed_at:new Date().toISOString()}});
-  if(activeJob&&activeUser){
-   await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:finalStatus,run_id:runId,attempts,error_message:failures.join("\n").slice(0,1200),completed_at:new Date().toISOString()}});
-   await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:activeUser,notification_type:done?"agent_job_completed":"agent_job_failed",title:done?"Pekerjaan AI selesai":"Pekerjaan AI gagal",body:activeTitle+" — "+(done?outputs.length+" agen memberikan respons.":"Periksa konfigurasi provider dan riwayat proses."),channel_id:activeRoom,related_run_id:runId}]});
-  }
-  return reply({ok:done,run_id:runId,provider:provider.label,model:provider.model,outputs,failures,message:done?outputs.length+" agen menyelesaikan draft internal menggunakan "+provider.label+".":"Proses agen gagal."},done?200:502);
+  // Save the request first, then hand model work to a bounded Supabase background task.
+  // The browser receives the run ID immediately and reads progress/results from the RLS-protected database.
+  // @ts-ignore Supabase Edge Runtime exposes waitUntil.
+  EdgeRuntime.waitUntil(processAgentRun({
+   url,anon,token,service,founderId:user.id,founderEmail,
+   founderName:profile.display_name||"Founder / CEO",room,prompt,context:(prior||[]).reverse(),
+   selected,provider,runId,activeJob,activeRoom,activeTitle,attempts
+  }));
+  return reply({ok:true,accepted:true,status:"running",run_id:runId,provider:provider.label,model:provider.model,outputs:[],failures:[],message:"Proses diterima. Agen sedang bekerja di latar belakang; hasil akan muncul di Team Chat dan riwayat proses."},202);
+
  }catch(e){
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
   console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));

@@ -118,6 +118,33 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
   }catch(err){setError(err instanceof Error?err.message:"Pengaturan runtime gagal disimpan.")}finally{setSaving(false)}
  }
 
+ async function waitForRun(runId:string,taskTitle:string){
+  if(!supabase)throw new Error("Koneksi database tidak tersedia.");
+  const deadline=Date.now()+140000;
+  let lastCompleted=0;
+  while(Date.now()<deadline){
+   await new Promise(resolve=>window.setTimeout(resolve,2800));
+   const [runResult,stepResult]=await Promise.all([
+    supabase.from("agent_runs").select("id,status,response_count,error_message,summary").eq("id",runId).maybeSingle(),
+    supabase.from("agent_run_steps").select("agent_id,status,response_text,error_message").eq("run_id",runId).order("created_at",{ascending:true})
+   ]);
+   if(runResult.error)throw new Error("Status proses tidak dapat dibaca: "+runResult.error.message);
+   if(stepResult.error)throw new Error("Status agen tidak dapat dibaca: "+stepResult.error.message);
+   const run=runResult.data;
+   if(!run)throw new Error("Run "+runId+" tidak ditemukan pada database.");
+   const steps=stepResult.data||[];
+   const completed=steps.filter(step=>step.status==="completed"&&typeof step.response_text==="string"&&step.response_text.trim());
+   if(completed.length!==lastCompleted){
+    lastCompleted=completed.length;
+    setNotice(taskTitle+" — "+completed.length+"/"+selected.length+" agen berhasil; hasil tersimpan otomatis.");
+   }else{
+    setNotice(taskTitle+" — agen sedang bekerja di latar belakang. "+completed.length+"/"+selected.length+" selesai.");
+   }
+   if(run.status==="completed"||run.status==="failed")return {run,steps};
+  }
+  throw new Error(taskTitle+": batas pemantauan tercapai. Proses bisa tetap tercatat di riwayat; tekan Segarkan untuk memeriksa status terbaru.");
+ }
+
  async function runAgents(){
   const text=prompt.trim();if(!text||running)return;
   if(demoMode||!supabase){setError("Hubungkan Supabase dan aktifkan Founder session untuk menjalankan agen.");return}
@@ -131,27 +158,28 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
   try{
    for(let index=0;index<tasks.length;index++){
     const task=tasks[index];
-    setNotice(staged?"Tahap "+(index+1)+"/"+tasks.length+": "+task.title+" — setiap tahap disimpan sebagai proses tersendiri.":"Mengirim instruksi kepada agen...");
+    setNotice(staged?"Tahap "+(index+1)+"/"+tasks.length+": "+task.title+" — tugas diterima, agen berjalan di latar belakang.":"Mengirim instruksi ke antrean background...");
     const {data,error:invokeError}=await supabase.functions.invoke("nexora-agent-orchestrator",{
      body:{channel_id:channelId,prompt:task.prompt,agent_ids:selected,provider,...(staged?{workflow_mode:"web_studio_staged"}:{})}
     });
-    const failureDetail=Array.isArray(data?.failures)?data.failures.join("; "):"";
-    if(invokeError||data?.error||data?.ok===false){
-     throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") gagal: "+(data?.error||failureDetail||invokeError?.message||"Agen tidak memberikan hasil."));
-    }
-    const outputs=Array.isArray(data?.outputs)?data.outputs:[];
-    if(outputs.length===0)throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") belum menghasilkan respons.");
-    for(const output of outputs){
+    if(invokeError||data?.error||data?.ok===false)throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") gagal dikirim: "+(data?.error||invokeError?.message||"Orchestrator menolak permintaan."));
+    if(data?.accepted!==true||typeof data?.run_id!=="string")throw new Error("Orchestrator tidak mengembalikan ID proses background yang valid.");
+    const result=await waitForRun(data.run_id,staged?("Tahap "+(index+1)+"/"+tasks.length+" · "+task.title):"Proses agen");
+    const completed=(result.steps||[]).filter(step=>step.status==="completed"&&typeof step.response_text==="string"&&step.response_text.trim());
+    if(result.run.status!=="completed"||completed.length===0)throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") gagal: "+(result.run.error_message||"Tidak ada agen yang berhasil merespons."));
+    for(const step of completed){
+     const agent=selectedAgents.find(item=>item.id===step.agent_id);
      collected.push({
-      agent_id:staged?output.agent_id+"-"+(index+1):output.agent_id,
-      agent_name:staged?"4G Web Studio AI · "+task.title:output.agent_name,
-      response:output.response
+      agent_id:staged?step.agent_id+"-"+(index+1):step.agent_id,
+      agent_name:staged?"4G Web Studio AI · "+task.title:(agent?.name||step.agent_id),
+      response:step.response_text
      });
     }
     setLatestOutputs([...collected]);
+    if(result.run.error_message)setNotice(task.title+": "+completed.length+" respons selesai; sebagian agen memiliki catatan kegagalan.");
    }
    setPrompt("");
-   setNotice(staged?"Selesai: "+tasks.length+" dari "+tasks.length+" tahap Web Studio berhasil. Seluruh hasil tersimpan sebagai draft internal di Team Chat.":"Proses agen selesai. Hasil tersimpan sebagai draft internal.");
+   setNotice(staged?"Selesai: "+tasks.length+" dari "+tasks.length+" tahap Web Studio berhasil. Semua hasil tersimpan di Team Chat.":"Proses agen selesai. Hasil tersimpan sebagai draft internal di Team Chat.");
    await refresh();
   }catch(err){
    setLatestOutputs([...collected]);
