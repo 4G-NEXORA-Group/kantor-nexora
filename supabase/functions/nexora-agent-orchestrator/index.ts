@@ -112,10 +112,17 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1
 
  let response:Response;
  try{
+  const providerRequestStartedAt=Date.now();
+  if(provider.id==="gemini")console.info("gemini-inference-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
   response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
+  if(provider.id==="gemini")console.info("gemini-inference-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
  }catch(error){
   const message=error instanceof Error?error.message:String(error);
-  if(/timed out|timeout|signal timed out/i.test(message))throw new Error(provider.label+" tidak memulai respons dalam "+Math.round(timeoutMs/1000)+" detik. Coba jalankan satu agen terlebih dahulu.");
+  if(/timed out|timeout|signal timed out/i.test(message)){
+   const elapsed=Math.round(timeoutMs/1000);
+   if(provider.id==="gemini")console.error("gemini-inference-timeout",JSON.stringify({model:provider.model,timeout_seconds:elapsed}));
+   throw new Error(provider.label+" API tidak mengirim balasan HTTP dalam "+elapsed+" detik. Ketersediaan model lolos pemeriksaan terpisah, tetapi layanan inferensi Google belum merespons. Jangan tekan tes berulang kali; tunggu sebentar lalu coba sekali lagi.");
+  }
   throw error;
  }
  let data=await read(response);
@@ -233,10 +240,31 @@ Deno.serve(async(req:Request)=>{
    if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
    const testConfig=configs[testProviderId];
    if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum dikonfigurasi. Tidak ada perpindahan otomatis ke provider berbayar."},503);
+   let modelProbe:Row={skipped:testProviderId!=="gemini"};
+   if(testProviderId==="gemini"){
+    const probeStarted=Date.now();
+    let probe:Response;
+    try{
+     probe=await fetch(testConfig.base+"/models/"+encodeURIComponent(testConfig.model),{
+      method:"GET",
+      headers:{"x-goog-api-key":testConfig.key},
+      signal:AbortSignal.timeout(10000)
+     });
+    }catch(error){
+     const message=error instanceof Error?error.message:String(error);
+     if(/timed out|timeout|signal timed out/i.test(message))throw new Error("Google Gemini API metadata tidak merespons dalam 10 detik. Periksa jalur jaringan dari Supabase ke Google; belum ada permintaan generasi yang dikirim.");
+     throw error;
+    }
+    const probeData=await read(probe);
+    modelProbe={http_status:probe.status,elapsed_ms:Date.now()-probeStarted,model:probeData?.name||testConfig.model,supported_methods:Array.isArray(probeData?.supportedGenerationMethods)?probeData.supportedGenerationMethods:[]};
+    console.info("gemini-model-preflight",JSON.stringify(modelProbe));
+    if(!probe.ok)throw new Error(providerError(probeData,probe.status));
+    if(Array.isArray(modelProbe.supported_methods)&&modelProbe.supported_methods.length>0&&!modelProbe.supported_methods.includes("generateContent"))throw new Error("Model Gemini terdaftar tetapi tidak mencantumkan generateContent pada metode yang didukung. Periksa ketersediaan model/API project.");
+   }
    const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
-   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,128,30000);
+   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,128,testProviderId==="gemini"?80000:30000);
    if(!testResponse.trim())throw new Error("Provider "+testConfig.label+" merespons tanpa teks. Periksa status dan format output provider.");
-   return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180)});
+   return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180),model_probe:modelProbe});
   }
   if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval,gmail_notification_ready:Boolean(env("FOUNDER_GMAIL_WEBHOOK_URL")&&env("FOUNDER_GMAIL_WEBHOOK_TOKEN"))});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
