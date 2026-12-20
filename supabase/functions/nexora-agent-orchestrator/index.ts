@@ -57,7 +57,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
  if(provider.id==="gemini"){
   endpoint=provider.base+"/interactions";
   headers["x-goog-api-key"]=provider.key;
-  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{temperature:0.3,max_output_tokens:maxTokens}};
+  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{max_output_tokens:maxTokens}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
    const textParts=(data?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text);
@@ -113,9 +113,18 @@ Deno.serve(async(req:Request)=>{
    if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
    const testConfig=configs[testProviderId];
    if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum dikonfigurasi. Tidak ada perpindahan otomatis ke provider berbayar."},503);
-   const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
-   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,64);
-   return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.slice(0,180)});
+   let testResponse="";
+   if(testProviderId==="gemini"){
+    const testPayload={model:testConfig.model,input:"Balas tepat dengan frasa: KONEKSI BERHASIL.",store:false,generation_config:{max_output_tokens:64}};
+    const testRes=await fetch(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(30000),body:JSON.stringify(testPayload)});
+    const testData=await read(testRes);if(!testRes.ok)throw new Error(providerError(testData,testRes.status));
+    testResponse=typeof testData?.output_text==="string"?testData.output_text:(testData?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text).join("\\n");
+   }else{
+    const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
+    testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,64);
+   }
+   if(!testResponse.trim())throw new Error("Provider "+testConfig.label+" merespons tanpa teks. Periksa status dan format output provider.");
+   return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180)});
   }
   if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
@@ -168,6 +177,7 @@ Deno.serve(async(req:Request)=>{
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
   console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));
   if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
+  if(requestMode==="test_provider")return reply({ok:false,error:message},200);
   if(activeJob&&activeUser){
    try{
     await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",run_id:activeRun,error_message:message.slice(0,1000),completed_at:new Date().toISOString()}});
