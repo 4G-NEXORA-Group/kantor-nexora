@@ -15,28 +15,25 @@ const channels=[{id:"hq",name:"Kantor Pusat"},{id:"central",name:"Central Comman
 function shouldRunWebStudioInStages(agentIds:string[],text:string){
  return agentIds.length===1&&agentIds[0]==="web"&&text.length>=650&&text.length<=3000&&/(website|web site|sitemap|umkm|paket jasa|jasa pembuatan)/i.test(text);
 }
-function buildWebStudioStages(original:string){
- const common=[
-  "# FOUNDER COMMAND — 4G WEB STUDIO AI",
-  "Tujuan induk: susun produk jasa pembuatan website UMKM untuk ditawarkan oleh 4G NEXORA Group.",
-  "Instruksi Founder lengkap (gunakan sebagai konteks dan patuhi seluruh batasannya):",
-  original,
-  "Konteks perusahaan: 4G NEXORA Group melayani UMKM Indonesia, terutama kuliner, kafe, angkringan, restoran, toko, dan jasa profesional.",
-  "Aturan wajib: bahasa Indonesia profesional; jangan mengarang data pasar atau menjamin penjualan; harga dan margin adalah asumsi rekomendasi yang harus diverifikasi Founder; seluruh hasil draft internal; jangan mengirim penawaran, menerbitkan konten/website, melakukan pembayaran, transaksi, atau komitmen eksternal."
- ].join("\n\n");
+function buildWebStudioStages(_original:string){
+ const rules=[
+  "Kamu 4G Web Studio AI. Buat draft internal dalam bahasa Indonesia yang praktis dan dapat diperiksa Founder.",
+  "Fokus: produk jasa website UMKM Indonesia (kuliner, kafe, angkringan, restoran, toko, jasa profesional).",
+  "Jangan mengarang data pasar atau menjamin penjualan. Harga dan margin adalah simulasi/asumsi yang perlu diverifikasi. Jangan melakukan publikasi, mengirim pesan, transaksi, pembayaran, atau komitmen eksternal.",
+  "Jawab hanya sesuai tahap ini. Maksimal 360 token; prioritaskan tabel ringkas dan angka/asumsi yang eksplisit."
+ ].join("\n");
  const stages=[
-  {title:"Paket layanan dan cakupan",focus:"Rancang paket Starter, Professional, dan Business. Untuk tiap paket berikan target pengguna, jumlah halaman, fitur, layanan yang termasuk, hasil/deliverable yang diterima klien, batas pekerjaan, dan add-on opsional. Buat perbedaan antar-paket jelas dan realistis. Jangan membahas harga secara panjang pada tahap ini."},
-  {title:"Harga, biaya, dan margin",focus:"Tetapkan rekomendasi harga jual Rupiah untuk ketiga paket berdasarkan cakupan yang sudah dirancang. Tampilkan tabel harga, asumsi biaya langsung dan biaya tenaga kerja, biaya operasional/domain/hosting bila relevan, rumus margin kontribusi, contoh hitung transparan, serta risiko biaya tersembunyi. Beri label bahwa semua angka adalah simulasi internal, bukan data pasar tervalidasi."},
-  {title:"Sitemap dan struktur website",focus:"Susun sitemap inti website UMKM beserta tujuan setiap halaman, konten/elemen penting, navigasi, CTA, dan perbedaan struktur untuk kuliner/kafe, toko, serta jasa profesional. Prioritaskan tampilan mobile dan jalur kontak WhatsApp tanpa mengklaim integrasi yang belum dibangun."},
-  {title:"Alur pengerjaan dan maintenance",focus:"Susun SOP dari konsultasi, brief, pengumpulan materi, penawaran, desain, persetujuan, pengembangan, pengujian, revisi, peluncuran setelah persetujuan klien, hingga serah terima. Tetapkan batas revisi dan estimasi waktu sebagai asumsi. Buat pilihan maintenance bulanan, ruang lingkup, pengecualian, SLA realistis, dan harga rekomendasi."},
-  {title:"Tools operasional gratis dan proposal",focus:"Daftar kebutuhan operasional dan tools yang memiliki opsi gratis, jelaskan fungsi, batasan/risiko perubahan paket gratis, dan alternatif sederhana. Lalu susun satu contoh proposal penawaran singkat untuk calon klien UMKM, memakai paket dan harga dari konteks tahap sebelumnya; tandai placeholder yang perlu diisi dan jangan menyatakan harga telah disetujui."}
+  {title:"Paket layanan dan cakupan",task:"Buat tabel 3 paket Starter, Professional, Business. Kolom: target klien, jumlah halaman, fitur inti, layanan termasuk, hasil/deliverable, batas pekerjaan. Pilih cakupan realistis; bedakan jelas."},
+  {title:"Harga, biaya, dan margin",task:"Buat tabel harga rekomendasi Rupiah untuk 3 paket beserta asumsi biaya langsung, tenaga kerja, operasional, dan estimasi margin kontribusi. Tampilkan rumus dan satu contoh hitung. Tegaskan ini simulasi internal, bukan riset harga pasar."},
+  {title:"Sitemap dan struktur website",task:"Buat sitemap website UMKM inti dan fungsi tiap halaman. Tambahkan struktur khusus kuliner/kafe, toko, dan jasa profesional. Sertakan navigasi, CTA WhatsApp, desain mobile-first, dan fitur yang termasuk per paket."},
+  {title:"Alur pengerjaan dan maintenance",task:"Buat alur konsultasi → brief → penawaran → materi → desain → persetujuan → pengembangan → testing → revisi → serah terima. Beri estimasi durasi dan batas revisi asumtif. Buat 2–3 pilihan maintenance bulanan, cakupan dan pengecualian."},
+  {title:"Tools gratis dan proposal",task:"Daftar tools gratis/opsi gratis untuk desain, domain/hosting, deploy, formulir, analitik, komunikasi, dan manajemen proyek; jelaskan batasannya. Lalu buat contoh proposal singkat yang merujuk paket/harga rekomendasi, dengan placeholder identitas calon klien."}
  ];
  return stages.map((stage,index)=>({
   title:stage.title,
-  prompt:common+"\n\nTAHAP "+(index+1)+"/"+stages.length+" — "+stage.title+"\n\nKerjakan hanya fokus tahap ini. Jangan mengulang seluruh tugas tahap lain. Jawab ringkas tetapi lengkap, gunakan tabel bila membantu, beri asumsi/risiko dengan jelas, dan akhiri dengan daftar data yang perlu dikonfirmasi Founder bila ada."
+  prompt:rules+"\n\nTAHAP "+(index+1)+"/5 — "+stage.title+"\n"+stage.task+"\nAkhiri dengan 2–3 hal yang perlu dikonfirmasi Founder."
  }));
 }
-
 
 export default function AgentOrchestrator({demoMode,founderId,founderName}:{demoMode:boolean;founderId?:string;founderName:string}){
  const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[providerModel,setProviderModel]=useState("");
