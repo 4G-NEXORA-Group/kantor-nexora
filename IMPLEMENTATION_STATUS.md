@@ -188,3 +188,18 @@ Status koneksi:
 3. Buka AI Orchestrator dan tekan tombol refresh/check provider.
 4. Jika berhasil, panel tidak lagi menampilkan permission denied for table agent_runtime_settings. Periksa juga apakah Google Gemini menjadi TERKONFIGURASI; jika tetap belum diatur, kirim diagnostic terbaru tanpa mengirim API key.
 5. Jangan aktifkan Runtime atau agen sampai health check dan uji provider dinyatakan berhasil serta Founder menyetujui pilot.
+
+
+## 13. Gemini provider test and retry handling — 20 Desember 2026
+
+- Founder confirmed a successful live response from Google Gemini: `gemini-3.8-flash`, with the diagnostic text `KONEKSI` returned.
+- Edge Function `nexora-agent-orchestrator` is deployed as version 13 with JWT verification enabled.
+- The Gemini provider diagnostic timeout was raised to 75 seconds and now returns an explicit timeout explanation. Transient 500/502/503/504 responses are retried up to three attempts; no automatic provider or model fallback is used.
+
+## 14. Three-agent pilot permissions — 20 Desember 2026
+
+- Founder approved the first three pilot agents: 4G Web Studio AI (`web`), 4G Media Studio AI (`media`), and 4G Sales AI (`sales`).
+- Migration `009_founder_agent_enablement.sql` updates the database trigger so only Founder-authorized agent permission changes are allowed. New agent permissions may be granted only while global AI Runtime is OFF and Founder approval remains required; permission revocation remains available.
+- Verified Supabase state: exactly 3 agents are enabled/allowed, 18 agents remain disabled, `runtime_enabled = false`, `require_founder_approval = true`, and maximum agents per process remains 3.
+- This enables the three agents for a controlled pilot but does not start them. A separate Founder decision is still required to turn on global AI Runtime and submit an operational prompt.
+- Gemini is the only provider currently configured and successfully tested. Provider selection currently applies per Orchestrator request; persistent provider/model assignment per agent is a follow-up implementation task. Additional providers must be configured only after Founder approves the provider and any potential cost. There is no automatic provider fallback.
