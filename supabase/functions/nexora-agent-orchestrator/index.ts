@@ -45,6 +45,17 @@ function providerSummary(configs:Record<ProviderId,ProviderConfig>){
  const configured=providerIds.filter(id=>Boolean(configs[id].key&&configs[id].model));
  return {configured_providers:configured,provider_models:Object.fromEntries(providerIds.map(id=>[id,configs[id].model||""]))};
 }
+
+async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean}>{
+ if(!webhookUrl||!webhookToken||!to)return {sent:false};
+ try{
+  const response=await fetch(webhookUrl,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(6000),body:JSON.stringify({token:webhookToken,to,subject,body})});
+  const data=await read(response);
+  if(!response.ok||data?.ok!==true)throw new Error(typeof data?.error==="string"?data.error:"Gmail webhook rejected the message.");
+  return {sent:true};
+ }catch(error){console.error("founder-gmail-notification",error instanceof Error?error.message:"delivery failed");return {sent:false}}
+}
+
 function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
@@ -130,6 +141,15 @@ Deno.serve(async(req:Request)=>{
   const defaultProviderId:ProviderId=validProvider(defaultProviderIdRaw)?defaultProviderIdRaw:"gemini";
   const defaultConfig=configs[defaultProviderId];
   const available=providerSummary(configs);
+  const founderEmail=typeof user.email==="string"?user.email:"";
+  if(body.mode==="test_gmail"){
+   const webhookUrl=env("FOUNDER_GMAIL_WEBHOOK_URL"),webhookToken=env("FOUNDER_GMAIL_WEBHOOK_TOKEN");
+   if(!webhookUrl||!webhookToken)return reply({ok:false,error:"Gmail webhook belum dikonfigurasi. Buka panduan Gmail di Operations Center, lalu simpan FOUNDER_GMAIL_WEBHOOK_URL dan FOUNDER_GMAIL_WEBHOOK_TOKEN sebagai Supabase Edge Function Secrets."},503);
+   if(!founderEmail)return reply({ok:false,error:"Email akun Founder tidak tersedia dari sesi login."},409);
+   const result=await sendFounderEmail(webhookUrl,webhookToken,founderEmail,"[4G NEXORA] Tes notifikasi Founder","Notifikasi Gmail 4G NEXORA berhasil diuji. Pesan agen akan diarahkan ke Team Chat perusahaan.");
+   if(!result.sent)return reply({ok:false,error:"Webhook merespons gagal. Periksa izin Gmail, alamat Founder, URL Web App, dan token rahasia."},502);
+   return reply({ok:true,to:founderEmail,message:"Email uji berhasil dikirim ke akun Founder."});
+  }
   if(body.mode==="test_provider"){
    const testProviderId=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
    if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
@@ -155,7 +175,7 @@ Deno.serve(async(req:Request)=>{
    if(!testResponse.trim())throw new Error("Provider "+testConfig.label+" merespons tanpa teks. Periksa status dan format output provider.");
    return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180)});
   }
-  if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval});
+  if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval,gmail_notification_ready:Boolean(env("FOUNDER_GMAIL_WEBHOOK_URL")&&env("FOUNDER_GMAIL_WEBHOOK_TOKEN"))});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
   const requestedProvider=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
   if(!validProvider(requestedProvider))return reply({error:"Provider AI tidak dikenal."},400);
@@ -194,6 +214,16 @@ Deno.serve(async(req:Request)=>{
     const answer=await ask(a,prompt,context,provider,900,agentTimeoutMs);
     if(prompt.length>500 && answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
     await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:a.name,content:answer}]});
+    try{
+     await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:user.id,notification_type:"agent_chat_message",title:a.name+" mengirim pesan",body:answer.slice(0,300),channel_id:room,related_run_id:runId}]});
+    }catch(notificationError){console.error("founder-chat-notification",notificationError instanceof Error?notificationError.message:"insert failed")}
+    const gmailWebhookUrl=env("FOUNDER_GMAIL_WEBHOOK_URL"),gmailWebhookToken=env("FOUNDER_GMAIL_WEBHOOK_TOKEN");
+    if(gmailWebhookUrl&&gmailWebhookToken&&founderEmail){
+     const roomLabel=({hq:"Kantor Pusat",central:"Central Command",digital:"Digital Studio",technology:"Technology & Systems",commercial:"Commercial & Sales",ventures:"Business Ventures",knowledge:"Knowledge & Intelligence"} as Record<string,string>)[room]||room;
+     const emailBody="Founder 4G NEXORA,\\n\\n"+a.name+" mengirim pesan ke grup "+roomLabel+".\\n\\n"+answer.slice(0,9000)+"\\n\\nBuka ruang Team Chat: https://4g-nexora-group.github.io/kantor-nexora/";
+     // @ts-ignore Supabase Edge Runtime exposes waitUntil for background email delivery.
+     EdgeRuntime.waitUntil(sendFounderEmail(gmailWebhookUrl,gmailWebhookToken,founderEmail,"[4G NEXORA] "+a.name+" · "+roomLabel,emailBody));
+    }
     if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"completed",response_text:answer,completed_at:new Date().toISOString()}});
     outputs.push({agent_id:a.id,agent_name:a.name,response:answer});context.push({sender_type:"agent",sender_name:a.name,content:answer});
    }catch(e){const msg=e instanceof Error?e.message:"Agent failed.";failures.push(a.name+": "+msg.slice(0,250));if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:msg.slice(0,350),completed_at:new Date().toISOString()}})}
@@ -209,7 +239,7 @@ Deno.serve(async(req:Request)=>{
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
   console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));
   if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
-  if(requestMode==="test_provider")return reply({ok:false,error:message},200);
+  if(requestMode==="test_provider"||requestMode==="test_gmail")return reply({ok:false,error:message},200);
   if(activeJob&&activeUser){
    try{
     await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",run_id:activeRun,error_message:message.slice(0,1000),completed_at:new Date().toISOString()}});

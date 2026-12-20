@@ -59,7 +59,7 @@ export default function PasswordRecovery({ onComplete }: Props) {
     <main className="founder-auth-shell">
       <div className="founder-auth-card">
         <div className="founder-auth-brand">
-          <div className="founder-auth-mark">4G</div>
+          <img className="founder-auth-logo" src={import.meta.env.BASE_URL+"brand/4g-group-logo.svg"} alt="Logo 4G Group"/>
           <div><b>4G NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div>
         </div>
         <div className="founder-auth-icon"><KeyRound size={23}/></div>

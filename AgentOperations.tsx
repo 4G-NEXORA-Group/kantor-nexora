@@ -7,10 +7,11 @@ type Note={id:string;notification_type:string;title:string;body:string;channel_i
 const sharedIds=["shared_ceo_assistant","shared_operations_manager","shared_finance_controller","shared_qa","shared_research","shared_security"];
 const channels=[{id:"hq",name:"Kantor Pusat"},{id:"central",name:"Central Command"},{id:"digital",name:"Digital Studio"},{id:"technology",name:"Technology & Systems"},{id:"commercial",name:"Commercial & Sales"},{id:"ventures",name:"Business Ventures"},{id:"knowledge",name:"Knowledge & Intelligence"}];
 const initialAgents=[...agents.map(a=>({id:a.id,name:a.name})),...sharedAgents.map((name,i)=>({id:sharedIds[i],name}))];
-export default function AgentOperations({demoMode,founderId}:{demoMode:boolean;founderId?:string}){
+export default function AgentOperations({demoMode,founderId,onOpenChat}:{demoMode:boolean;founderId?:string;onOpenChat?:(channelId:string)=>void}){
  const [jobs,setJobs]=useState<Job[]>([]),[notes,setNotes]=useState<Note[]>([]),[agentList,setAgentList]=useState(initialAgents);
  const [title,setTitle]=useState(""),[prompt,setPrompt]=useState(""),[channelId,setChannelId]=useState("hq"),[priority,setPriority]=useState("normal"),[selected,setSelected]=useState<string[]>(["central"]);
- const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false);
+ const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[gmailReady,setGmailReady]=useState(false);
+ const [gmailTesting,setGmailTesting]=useState(false);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[processing,setProcessing]=useState<string|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const unread=useMemo(()=>notes.filter(n=>!n.is_read).length,[notes]);
  async function refresh(){
@@ -23,7 +24,7 @@ export default function AgentOperations({demoMode,founderId}:{demoMode:boolean;f
    supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"health"}})
   ]);
   if(q.error)setError("Antrean belum tersedia. Jalankan migrasi 007: "+q.error.message);else setJobs((q.data??[]) as Job[]);
-  if(n.data)setNotes(n.data as Note[]);setRuntimeEnabled(s.data?.runtime_enabled===true);setProviderReady(h.data?.provider_ready===true);
+  if(n.data)setNotes(n.data as Note[]);setRuntimeEnabled(s.data?.runtime_enabled===true);setProviderReady(h.data?.provider_ready===true);setGmailReady(h.data?.gmail_notification_ready===true);
   if(a.data?.length)setAgentList(a.data as typeof initialAgents);setLoading(false);
  }
  useEffect(()=>{
@@ -51,6 +52,17 @@ export default function AgentOperations({demoMode,founderId}:{demoMode:boolean;f
  async function markRead(note:Note){
   if(!supabase||note.is_read)return;const {error:e}=await supabase.from("founder_notifications").update({is_read:true}).eq("id",note.id);if(e)setError(e.message);else setNotes(p=>p.map(n=>n.id===note.id?{...n,is_read:true}:n))
  }
+ async function testGmail(){
+  if(!supabase||!founderId||demoMode||gmailTesting)return;
+  setGmailTesting(true);setError("");setNotice("");
+  try{
+   const {data,error:e}=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"test_gmail"}});
+   if(e)throw new Error(e.message||"Tes Gmail gagal diproses.");
+   if(data?.ok!==true)throw new Error(data?.error||"Webhook Gmail belum siap.");
+   setNotice("Email uji berhasil dikirim ke akun Gmail Founder.");await refresh();
+  }catch(e){setError(e instanceof Error?e.message:"Email uji gagal dikirim.")}
+  finally{setGmailTesting(false)}
+ }
  const label=(s:string)=>({queued:"Dalam antrean",running:"Berjalan",completed:"Selesai",failed:"Gagal",cancelled:"Dibatalkan"}[s]||s);
  return <div className="feature-page">
   <div className="page-intro"><span className="eyebrow">BUILD 09 · OPERATIONS & NOTIFICATIONS</span><h2>Agent Operations Center</h2><p>Susun pekerjaan, tinjau antrean, lalu jalankan saat Founder siap. Hasil dan kegagalan masuk ke pusat notifikasi.</p></div>
@@ -72,10 +84,11 @@ export default function AgentOperations({demoMode,founderId}:{demoMode:boolean;f
     </article>)}</div>}
    </section>
   </div>
+  <section className="panel gmail-notification-panel"><div className="panel-head"><div><span className="eyebrow">FOUNDER EMAIL ALERTS</span><h3>Notifikasi Gmail</h3></div><span className={gmailReady?"gmail-state ready":"gmail-state"}>{gmailReady?"TERHUBUNG":"PERLU DIATUR"}</span></div><p className="muted">Setelah webhook Gmail dihubungkan, pesan agen di grup akan dikirim ke email yang digunakan untuk login Founder. Aktivasi email menunggu dua Supabase Edge Function Secrets.</p><div className="gmail-actions"><button className="primary" onClick={()=>void testGmail()} disabled={!gmailReady||gmailTesting||demoMode||!founderId}>{gmailTesting?"Mengirim tes...":"Uji kirim Gmail"}</button><a href="https://github.com/4G-NEXORA-Group/kantor-nexora/blob/main/notifications/GMAIL_SETUP.md" target="_blank" rel="noreferrer">Buka panduan koneksi Gmail</a></div></section>
   <section className="panel operations-notifications"><div className="panel-head"><div><span className="eyebrow">FOUNDER INBOX</span><h3>Notifikasi</h3></div><div className="operations-head-actions"><span className="notification-count"><Bell size={13}/>{unread} belum dibaca</span><button className="icon-btn" onClick={()=>void refresh()} title="Segarkan"><RefreshCw size={15}/></button></div></div>
-   {notes.length===0?<div className="operations-empty"><BellRing size={22}/><b>Belum ada notifikasi</b><span>Hasil proses agen akan tampil di sini.</span></div>:<div className="notification-list">{notes.map(note=><article className={note.is_read?"notification-item read":"notification-item unread"} key={note.id}><span className="notification-icon">{note.notification_type.includes("failed")?<BellRing size={16}/>:<CheckCheck size={16}/>}</span><div className="notification-copy"><b>{note.title}</b><p>{note.body}</p><small>{new Date(note.created_at).toLocaleString("id-ID")}</small></div>{!note.is_read&&<button className="notification-read" onClick={()=>void markRead(note)}>Tandai dibaca</button>}</article>)}</div>}
+   {notes.length===0?<div className="operations-empty"><BellRing size={22}/><b>Belum ada notifikasi</b><span>Hasil proses agen akan tampil di sini.</span></div>:<div className="notification-list">{notes.map(note=><article className={note.is_read?"notification-item read":"notification-item unread"} key={note.id}><span className="notification-icon">{note.notification_type.includes("failed")?<BellRing size={16}/>:<CheckCheck size={16}/>}</span><div className="notification-copy"><b>{note.title}</b><p>{note.body}</p><small>{new Date(note.created_at).toLocaleString("id-ID")}</small></div>{note.channel_id&&<button className="notification-read" onClick={()=>{onOpenChat?.(note.channel_id!);void markRead(note)}}>Buka grup chat</button>}{!note.is_read&&<button className="notification-read" onClick={()=>void markRead(note)}>Tandai dibaca</button>}</article>)}</div>}
   </section>
   {error&&<p className="feature-error">{error}</p>}{notice&&<p className="feature-success">{notice}</p>}
-  <div className="orchestrator-disclaimer"><Clock3 size={15}/><span>Antrean diproses manual. Scheduler, worker 24/7, serta notifikasi push/email belum tersedia.</span></div>
+  <div className="orchestrator-disclaimer"><Clock3 size={15}/><span>Antrean diproses manual. Email Gmail menunggu konfigurasi webhook. Bunyi realtime dapat diaktifkan melalui tombol speaker di bilah atas saat kantor dibuka.</span></div>
  </div>;
 }

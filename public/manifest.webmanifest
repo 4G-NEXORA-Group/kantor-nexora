@@ -1,0 +1,12 @@
+{
+  "name": "4G NEXORA Founder HQ",
+  "short_name": "4G NEXORA",
+  "description": "Kantor digital privat 4G NEXORA Group untuk Founder.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0D1117",
+  "theme_color": "#0D1117",
+  "icons": [{"src":"./brand/4g-group-logo.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}

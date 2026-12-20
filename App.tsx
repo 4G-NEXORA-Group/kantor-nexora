@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { agents, sharedAgents } from './agentRegistry';
 import VirtualHeadquarters3D from './VirtualHeadquarters3D';
 import ApprovalCenter from './ApprovalCenter';
@@ -16,7 +16,7 @@ import type { Session } from '@supabase/supabase-js';
 import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, emptyApprovalDetails, initialApprovals } from './approvalData';
 import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest } from './approvalData';
 import { createWorkspaceApprovalRequest, createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
-import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, BrainCircuit, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users, Workflow } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, BrainCircuit, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users, Volume2, VolumeX, Workflow } from 'lucide-react';
 
 type Task={id:string|number,title:string,division:string,priority:string,status:string};
 type FounderProfile={id:string;display_name:string;role:'founder'|'admin'|'operator'|'viewer'};
@@ -108,6 +108,10 @@ export default function App(){
  }
  const founderAuthenticated=Boolean(supabase&&session?.user&&founderProfile?.role==='founder');
  const [tab,setTab]=useState('overview'); const [query,setQuery]=useState(''); const [selectedFloor,setSelectedFloor]=useState(1);
+ const [chatRoomId,setChatRoomId]=useState('hq');
+ const [alertsEnabled,setAlertsEnabled]=useState(()=>{try{return window.localStorage.getItem('4g-nexora-alerts-enabled')==='true'}catch{return false}});
+ const [unreadNotifications,setUnreadNotifications]=useState(0);
+ const alertAudioRef=useRef<AudioContext|null>(null);
  const [tasks,setTasks]=useState<Task[]>(supabase?[]:initialTasks);
  const [approvals,setApprovals]=useState<ApprovalRequest[]>(()=>supabase?[]:loadStoredArray(APPROVALS_STORAGE_KEY, initialApprovals));
  const [approvalHistory,setApprovalHistory]=useState<ApprovalAuditEntry[]>(()=>supabase?[]:loadStoredArray(APPROVAL_AUDIT_STORAGE_KEY, []));
@@ -116,6 +120,60 @@ export default function App(){
  const [workspaceError,setWorkspaceError]=useState<string|null>(null);
  const [notice,setNotice]=useState(supabase?'Menghubungkan ruang kerja ke database...':'Mode demo lokal — data hanya tersimpan di browser ini.');
  const demoMode=!supabase;
+ function playAlert(force=false){
+  if(!force&&!alertsEnabled)return;
+  try{
+   const AudioContextClass=window.AudioContext;if(!AudioContextClass)return;
+   const context=alertAudioRef.current??new AudioContextClass();alertAudioRef.current=context;
+   if(context.state==='suspended')void context.resume();
+   const start=context.currentTime;
+   [740,980].forEach((frequency,index)=>{
+    const oscillator=context.createOscillator(),gain=context.createGain(),at=start+index*0.16;
+    oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,at);
+    gain.gain.setValueAtTime(0.0001,at);gain.gain.exponentialRampToValueAtTime(0.075,at+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,at+0.13);
+    oscillator.connect(gain);gain.connect(context.destination);oscillator.start(at);oscillator.stop(at+0.14);
+   });
+  }catch{/* Audio can be blocked until a Founder gesture. */}
+ }
+ async function refreshUnreadNotifications(){
+  if(!supabase||!session?.user)return;
+  const {count,error}=await supabase.from('founder_notifications').select('id',{count:'exact',head:true}).eq('recipient_id',session.user.id).eq('is_read',false);
+  if(!error&&typeof count==='number')setUnreadNotifications(count);
+ }
+ async function toggleLiveAlerts(){
+  if(alertsEnabled){setAlertsEnabled(false);try{window.localStorage.setItem('4g-nexora-alerts-enabled','false')}catch{};return}
+  try{
+   if(window.AudioContext){alertAudioRef.current=alertAudioRef.current??new window.AudioContext();await alertAudioRef.current.resume()}
+   if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission();
+  }catch{/* Audio may still activate later. */}
+  setAlertsEnabled(true);try{window.localStorage.setItem('4g-nexora-alerts-enabled','true')}catch{}
+  playAlert(true);
+ }
+ useEffect(()=>{
+  if(!supabase||!founderAuthenticated||!session?.user)return;
+  let active=true;const founderId=session.user.id;void refreshUnreadNotifications();
+  function browserAlert(title:string,body:string,room:string,tag:string){
+   if(!alertsEnabled||!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
+   try{
+    const n=new Notification(title,{body,tag,icon:new URL(import.meta.env.BASE_URL+'brand/4g-group-logo.svg',window.location.origin).toString()});
+    n.onclick=()=>{window.focus();setTab('chat');setChatRoomId(room);n.close()};
+   }catch{/* Browser notifications are optional. */}
+  }
+  const channel=supabase.channel('founder-live-alerts-'+founderId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},payload=>{
+    const message=payload.new as {id:string;channel_id:string;sender_type:string;sender_name:string;content:string};
+    if(!active||message.sender_type!=='agent')return;
+    playAlert();browserAlert(message.sender_name+' mengirim pesan',String(message.content||'').slice(0,180),message.channel_id,'agent-message-'+message.id);
+   })
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'founder_notifications',filter:'recipient_id=eq.'+founderId},payload=>{
+    const note=payload.new as {id:string;notification_type:string;title:string;body:string;channel_id:string|null};
+    if(!active)return;setUnreadNotifications(value=>value+1);
+    if(note.notification_type!=='agent_chat_message'){playAlert();browserAlert(note.title,note.body,note.channel_id||'hq','founder-note-'+note.id)}
+   })
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'founder_notifications',filter:'recipient_id=eq.'+founderId},()=>{if(active)void refreshUnreadNotifications()})
+   .subscribe();
+  return()=>{active=false;void supabase?.removeChannel(channel)};
+ },[founderAuthenticated,session?.user?.id,alertsEnabled]);
  async function refreshWorkspace(){
   if(!supabase||!session?.user)return;
   setWorkspaceLoading(true);
@@ -215,12 +273,12 @@ export default function App(){
   setNotice('Keputusan simulasi dan riwayat audit diperbarui. Tidak ada tindakan eksternal yang dijalankan.');
  }
  return <div className="app-shell">
-  <aside className="sidebar"><div className="brand"><div className="brand-mark">4G</div><div><b>NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div></div>
+  <aside className="sidebar"><div className="brand"><img className="brand-logo" src={import.meta.env.BASE_URL+"brand/4g-group-logo.svg"} alt="Logo 4G Group"/><div><b>NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div></div>
    <div className="workspace"><span className="eyebrow">WORKSPACE</span><div className="workspace-card"><Building2 size={18}/><div><b>4G Group</b><small>Founder workspace</small></div><span className="online"/></div></div>
    <span className="eyebrow nav-label">MANAGEMENT</span><nav>{nav.map(([id,label,Icon]:any)=><button key={id as string} className={tab===id?'nav-item active':'nav-item'} onClick={()=>setTab(id as string)}><Icon size={18}/>{label as string}{id==='approvals'&&approvals.filter(a=>a.status==='Menunggu').length>0&&<em>{approvals.filter(a=>a.status==='Menunggu').length}</em>}</button>)}</nav>
    <div className="sidebar-bottom"><div className="security-note"><LockKeyhole size={17}/><div><b>Approval-first mode</b><small>Agent tidak boleh menjalankan tindakan sensitif tanpa persetujuan Founder.</small></div></div><div className="profile"><div className="avatar">FR</div><div><b>Founder / CEO</b><small>4G NEXORA GROUP</small></div></div></div>
   </aside>
-  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> {founderAuthenticated?'FOUNDER SECURE SESSION':'DEMO MODE'}</span>{supabase&&<button className="icon-btn" title="Segarkan data" aria-label="Segarkan data" disabled={workspaceLoading} onClick={()=>void refreshWorkspace()}><RefreshCw size={17}/></button>}<button className="icon-btn" title="Command"><Command size={18}/></button>{founderAuthenticated&&<><span className="auth-user-label">{founderProfile?.display_name||session?.user.email}</span><button className="auth-logout" onClick={signOutFounder} title="Keluar"><LogOut size={15}/> Keluar</button></>}<div className="avatar">FR</div></div></header>
+  <main className="main"><header className="topbar"><div><span className="crumb">4G GROUP / HQ</span><h1>{nav.find(n=>n[0]===tab)?.[1]||'Virtual Headquarters'}</h1></div><div className="top-actions"><span className="mode"><span/> {founderAuthenticated?'FOUNDER SECURE SESSION':'DEMO MODE'}</span>{founderAuthenticated&&<><button className={alertsEnabled?"icon-btn live-alert-toggle enabled":"icon-btn live-alert-toggle"} title={alertsEnabled?"Nonaktifkan bunyi notifikasi":"Aktifkan bunyi notifikasi"} aria-label={alertsEnabled?"Nonaktifkan bunyi notifikasi":"Aktifkan bunyi notifikasi"} onClick={()=>void toggleLiveAlerts()}>{alertsEnabled?<Volume2 size={18}/>:<VolumeX size={18}/>}</button><button className="icon-btn notification-inbox-button" title="Buka notifikasi Founder" aria-label="Buka notifikasi Founder" onClick={()=>setTab("operations")}><Bell size={18}/>{unreadNotifications>0&&<em>{unreadNotifications>99?"99+":unreadNotifications}</em>}</button></>}{supabase&&<button className="icon-btn" title="Segarkan data" aria-label="Segarkan data" disabled={workspaceLoading} onClick={()=>void refreshWorkspace()}><RefreshCw size={17}/></button>}<button className="icon-btn" title="Command"><Command size={18}/></button>{founderAuthenticated&&<><span className="auth-user-label">{founderProfile?.display_name||session?.user.email}</span><button className="auth-logout" onClick={signOutFounder} title="Keluar"><LogOut size={15}/> Keluar</button></>}<div className="avatar">FR</div></div></header>
   <div className="content">
   {tab==='overview'&&<><section className="hero"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14}/> AI-POWERED BUSINESS ECOSYSTEM</span><h2>Satu pusat kendali.<br/><i>Seluruh bisnis 4G.</i></h2><p>Kelola divisi, pantau pekerjaan, dan kendalikan persetujuan dari satu Virtual Headquarters.</p><button className="primary" onClick={()=>setTab('office')}>Jelajahi Kantor 3D <ArrowUpRight size={16}/></button></div><div className="hero-orbit"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core">4G<span>AI</span></div><div className="orbit-node node-a"><Bot/></div><div className="orbit-node node-b"><Activity/></div><div className="orbit-node node-c"><ShieldCheck/></div></div></section>
    <div className="stat-grid"><Stat icon={<Bot/>} label="Specialist Agents" value="15" sub="Blueprint terdaftar"/><Stat icon={<Users/>} label="Shared Agents" value="06" sub="Peran lintas divisi"/><Stat icon={<ClipboardList/>} label="Active Tasks" value={String(tasks.length).padStart(2,'0')} sub={demoMode?'Data demo lokal':'Database bersama'}/><Stat icon={<ShieldCheck/>} label="Pending Approvals" value={String(approvals.filter(a=>a.status==='Menunggu').length).padStart(2,'0')} sub="Menunggu Founder"/></div>
@@ -232,9 +290,9 @@ export default function App(){
   {tab==='agents'&&<AgentGovernance demoMode={demoMode}/>}
   {tab==='tasks'&&<><div className="page-intro"><span className="eyebrow">OPERATIONS</span><h2>Task Manager</h2><p>{demoMode?'Daftar demo tersimpan sementara pada browser ini.':'Daftar tugas berasal dari database bersama dan dapat dibuka dari perangkat yang memiliki akses Founder.'}</p></div><section className="panel create-task"><div><span className="eyebrow">CREATE TASK</span><h3>Buat tugas baru</h3></div><div className="task-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} placeholder="Contoh: Susun proposal layanan website"/><select value={taskDivision} onChange={e=>setTaskDivision(e.target.value)}>{agents.map(a=><option key={a.id}>{a.name}</option>)}</select><button className="primary" onClick={addTask}><Plus size={16}/> Tambah tugas</button></div></section><section className="panel"><div className="panel-head"><div><span className="eyebrow">TASK BOARD</span><h3>{tasks.length} tugas terdaftar</h3></div></div>{workspaceLoading&&<p className="muted">Memuat tugas...</p>}{workspaceError&&<p className="muted">{workspaceError}</p>}{!workspaceLoading&&tasks.length===0&&<p className="muted">Belum ada tugas. Buat tugas pertama untuk mulai mengisi papan kerja.</p>}{tasks.map(t=><TaskRow key={t.id} task={t}/>)}</section></>}
   {tab==='approvals'&&<ApprovalCenter approvals={approvals} history={approvalHistory} demoMode={demoMode} loading={workspaceLoading} onSaveDetails={saveApprovalDetails} onDecision={decideApproval} onCreateRequest={createApprovalRequest}/>}
-  {tab==='chat'&&<TeamChat demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'}/>}
+  {tab==='chat'&&<TeamChat demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'} roomId={chatRoomId} onRoomChange={setChatRoomId}/>}
   {tab==='orchestrator'&&<AgentOrchestrator demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'}/>}
-  {tab==='operations'&&<AgentOperations demoMode={demoMode} founderId={session?.user.id}/>}
+  {tab==='operations'&&<AgentOperations demoMode={demoMode} founderId={session?.user.id} onOpenChat={(room)=>{setChatRoomId(room);setTab('chat')}}/>}
   {tab==='knowledge'&&<KnowledgeBase demoMode={demoMode} founderId={session?.user.id}/>}
   {tab==='reports'&&<ExecutiveReports tasks={tasks} approvals={approvals}/>}
   <footer>© 2026 4G NEXORA GROUP <span>FOUNDER-LED · APPROVAL-FIRST · AI-ASSISTED</span></footer>
