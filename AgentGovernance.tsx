@@ -41,7 +41,7 @@ const providerAssignments:Record<string,{provider_id:string;provider_model:strin
   central:{provider_id:"openrouter",provider_model:"openrouter/free"},
   web:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
   media:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
-  sales:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  sales:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
   automation:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
   systems:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
   saas:{provider_id:"openai",provider_model:"gpt-6-luna"},
