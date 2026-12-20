@@ -9,7 +9,7 @@
 - Provider tanpa API key atau nama model tidak dapat dipilih untuk eksekusi.
 - Jangan aktifkan billing Google AI Studio atau menambahkan metode pembayaran untuk pilot gratis.
 - Gemini Free Tier tidak tersedia untuk semua akun/proyek dan memiliki batas penggunaan. Periksa status kuota di Google AI Studio sebelum menjalankan uji coba. Jika akun meminta mengaktifkan billing untuk memakai API, berhenti dan jangan lanjutkan tanpa keputusan Founder.
-- Runtime tetap OFF sampai Founder menyelesaikan health check dan mengaktifkan uji pilot.
+- AI Runtime global tetap OFF sampai Founder memberi persetujuan terpisah untuk uji operasional. Izin per agen tidak otomatis menjalankan agen.
 - API key jangan pernah dimasukkan ke browser, GitHub, Team Chat, dokumen publik, atau percakapan ini.
 
 ## 1. Provider utama — Gemini
@@ -61,9 +61,10 @@ Catatan:
 3. Buka AI Orchestrator.
 4. Klik refresh pada panel kontrol Founder.
 5. Pastikan Google Gemini muncul sebagai TERKONFIGURASI dan model ditampilkan.
-6. Pastikan AI Runtime masih OFF sebelum semua pemeriksaan selesai.
-7. Aktifkan hanya satu agen pilot melalui Agent Control Center: 4G Web Studio AI. Saat runtime belum disetujui, jangan jalankan tugas.
-8. Setelah health check berhasil, Founder dapat mengaktifkan runtime dan mengirim satu prompt uji sederhana.
+6. Pastikan AI Runtime global masih OFF sebelum uji operasional.
+7. Tiga agen pilot yang sudah diberi izin oleh Founder adalah 4G Web Studio AI, 4G Media Studio AI, dan 4G Sales AI. Delapan belas agen lainnya tetap nonaktif.
+8. Izin agen hanya membuat mereka eligible untuk dipanggil. Founder masih harus mengaktifkan AI Runtime secara terpisah sebelum menjalankan satu prompt uji.
+9. Provider yang dipilih di AI Orchestrator saat ini berlaku untuk satu permintaan/proses, bukan pemetaan permanen per agen. Pemetaan provider khusus per agen merupakan pekerjaan lanjutan.
 
 ## 5. Batasan pilot
 
@@ -71,8 +72,16 @@ Catatan:
 - Agen hanya menghasilkan teks internal; belum tersedia tools untuk pembayaran, publikasi, pengiriman pesan eksternal, atau perubahan sistem produksi.
 - Jangan mengirim data pribadi, rahasia pemerintah, kredensial, API keys, atau data klien sensitif ke model pihak ketiga.
 - Periksa setiap hasil AI sebelum dipakai untuk keputusan, proposal resmi, kontrak, atau pengadaan.
-- Runtime dan seluruh profil agen tetap nonaktif sampai Founder menyetujui aktivasi pilot.
+- Tiga agen pilot telah diberi izin oleh Founder; 18 agen lainnya tetap nonaktif. AI Runtime global tetap OFF sampai Founder memberi persetujuan terpisah.
 
 ## 6. Jika Gemini tidak menunjukkan kuota gratis
 
 Jika AI Studio menunjukkan Free Tier tidak tersedia, meminta billing, atau menampilkan metode pembayaran sebagai syarat, jangan mengaktifkan billing. Laporkan pesan error tanpa menyertakan API key. Kita akan menguji jalur Local AI/NEXORA Worker atau mengevaluasi provider lain yang secara eksplisit memiliki akses gratis untuk akun tersebut.
+
+
+## 7. Tahap multi-provider per agen
+
+- Saat ini Gemini adalah satu-satunya provider yang sudah dikonfigurasi dan diuji berhasil.
+- Gateway mendukung beberapa provider, tetapi pemilihan provider saat ini berlaku pada tingkat permintaan AI Orchestrator, bukan sebagai pengaturan permanen per agen.
+- Tahap lanjutan: bangun pengaturan provider/model per agen agar agen tambahan dapat dipasangkan dengan OpenAI, Claude, Perplexity, atau model Llama via OpenRouter sesuai mandatnya.
+- Sebelum provider lain dipasang, Founder harus menyetujui provider, model, sumber API key, batas penggunaan, dan potensi biaya. Tidak ada fallback otomatis.
