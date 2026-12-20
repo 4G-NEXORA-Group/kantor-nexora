@@ -12,6 +12,31 @@ const sharedRoles=["Executive Assistant","Operations Manager","Finance Controlle
 const sharedMissions=["Mendukung prioritas Founder, briefing, dan persiapan keputusan.","Mendukung koordinasi operasional dan pelaporan lintas divisi.","Mendukung analisis anggaran dan kontrol finansial tanpa melakukan transaksi.","Mendukung pemeriksaan kualitas, pengujian, dan pencatatan temuan.","Mendukung riset, verifikasi informasi, dan rangkuman temuan.","Mendukung pemeriksaan kontrol akses, keamanan, dan kepatuhan."];
 const fallbackAgents:AgentOption[]=[...agents.map(a=>({id:a.id,name:a.name,role_title:a.role,mission:a.mission,enabled:false})),...sharedAgents.map((name,i)=>({id:sharedIds[i],name,role_title:sharedRoles[i],mission:sharedMissions[i],enabled:false}))];
 const channels=[{id:"hq",name:"Kantor Pusat"},{id:"central",name:"Central Command"},{id:"digital",name:"Digital Studio"},{id:"technology",name:"Technology & Systems"},{id:"commercial",name:"Commercial & Sales"},{id:"ventures",name:"Business Ventures"},{id:"knowledge",name:"Knowledge & Intelligence"}];
+function shouldRunWebStudioInStages(agentIds:string[],text:string){
+ return agentIds.length===1&&agentIds[0]==="web"&&text.length>=650&&text.length<=3000&&/(website|web site|sitemap|umkm|paket jasa|jasa pembuatan)/i.test(text);
+}
+function buildWebStudioStages(original:string){
+ const common=[
+  "# FOUNDER COMMAND — 4G WEB STUDIO AI",
+  "Tujuan induk: susun produk jasa pembuatan website UMKM untuk ditawarkan oleh 4G NEXORA Group.",
+  "Instruksi Founder lengkap (gunakan sebagai konteks dan patuhi seluruh batasannya):",
+  original,
+  "Konteks perusahaan: 4G NEXORA Group melayani UMKM Indonesia, terutama kuliner, kafe, angkringan, restoran, toko, dan jasa profesional.",
+  "Aturan wajib: bahasa Indonesia profesional; jangan mengarang data pasar atau menjamin penjualan; harga dan margin adalah asumsi rekomendasi yang harus diverifikasi Founder; seluruh hasil draft internal; jangan mengirim penawaran, menerbitkan konten/website, melakukan pembayaran, transaksi, atau komitmen eksternal."
+ ].join("\n\n");
+ const stages=[
+  {title:"Paket layanan dan cakupan",focus:"Rancang paket Starter, Professional, dan Business. Untuk tiap paket berikan target pengguna, jumlah halaman, fitur, layanan yang termasuk, hasil/deliverable yang diterima klien, batas pekerjaan, dan add-on opsional. Buat perbedaan antar-paket jelas dan realistis. Jangan membahas harga secara panjang pada tahap ini."},
+  {title:"Harga, biaya, dan margin",focus:"Tetapkan rekomendasi harga jual Rupiah untuk ketiga paket berdasarkan cakupan yang sudah dirancang. Tampilkan tabel harga, asumsi biaya langsung dan biaya tenaga kerja, biaya operasional/domain/hosting bila relevan, rumus margin kontribusi, contoh hitung transparan, serta risiko biaya tersembunyi. Beri label bahwa semua angka adalah simulasi internal, bukan data pasar tervalidasi."},
+  {title:"Sitemap dan struktur website",focus:"Susun sitemap inti website UMKM beserta tujuan setiap halaman, konten/elemen penting, navigasi, CTA, dan perbedaan struktur untuk kuliner/kafe, toko, serta jasa profesional. Prioritaskan tampilan mobile dan jalur kontak WhatsApp tanpa mengklaim integrasi yang belum dibangun."},
+  {title:"Alur pengerjaan dan maintenance",focus:"Susun SOP dari konsultasi, brief, pengumpulan materi, penawaran, desain, persetujuan, pengembangan, pengujian, revisi, peluncuran setelah persetujuan klien, hingga serah terima. Tetapkan batas revisi dan estimasi waktu sebagai asumsi. Buat pilihan maintenance bulanan, ruang lingkup, pengecualian, SLA realistis, dan harga rekomendasi."},
+  {title:"Tools operasional gratis dan proposal",focus:"Daftar kebutuhan operasional dan tools yang memiliki opsi gratis, jelaskan fungsi, batasan/risiko perubahan paket gratis, dan alternatif sederhana. Lalu susun satu contoh proposal penawaran singkat untuk calon klien UMKM, memakai paket dan harga dari konteks tahap sebelumnya; tandai placeholder yang perlu diisi dan jangan menyatakan harga telah disetujui."}
+ ];
+ return stages.map((stage,index)=>({
+  title:stage.title,
+  prompt:common+"\n\nTAHAP "+(index+1)+"/"+stages.length+" — "+stage.title+"\n\nKerjakan hanya fokus tahap ini. Jangan mengulang seluruh tugas tahap lain. Jawab ringkas tetapi lengkap, gunakan tabel bila membantu, beri asumsi/risiko dengan jelas, dan akhiri dengan daftar data yang perlu dikonfirmasi Founder bila ada."
+ }));
+}
+
 
 export default function AgentOrchestrator({demoMode,founderId,founderName}:{demoMode:boolean;founderId?:string;founderName:string}){
  const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[providerModel,setProviderModel]=useState("");
@@ -95,20 +120,49 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
    setRuntimeEnabled(!runtimeEnabled);setNotice(!runtimeEnabled?"AI Runtime diaktifkan oleh Founder. Agen hanya membuat respons teks internal.":"AI Runtime dinonaktifkan.");
   }catch(err){setError(err instanceof Error?err.message:"Pengaturan runtime gagal disimpan.")}finally{setSaving(false)}
  }
+
  async function runAgents(){
   const text=prompt.trim();if(!text||running)return;
   if(demoMode||!supabase){setError("Hubungkan Supabase dan aktifkan Founder session untuk menjalankan agen.");return}
   if(!runtimeEnabled){setError("AI Runtime masih nonaktif. Aktifkan melalui kontrol Founder setelah provider siap.");return}
   if(selected.length<1||selected.length>maximum){setError("Aktifkan dan pilih minimal satu agen, maksimal sesuai batas proses.");return}
   if(selectedAgents.some(agent=>!agent.enabled)){setError("Pilihan berisi agen nonaktif. Muat ulang daftar agen.");return}
+  const staged=shouldRunWebStudioInStages(selected,text);
+  const tasks=staged?buildWebStudioStages(text):[{title:"Permintaan Founder",prompt:text}];
   setRunning(true);setError("");setNotice("");setLatestOutputs([]);
+  const collected:Array<{agent_id:string;agent_name:string;response:string}>=[];
   try{
-   const {data,error:invokeError}=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{channel_id:channelId,prompt:text,agent_ids:selected,provider}});
-   if(invokeError)throw new Error(invokeError.message||"AI Orchestrator tidak dapat dijalankan.");
-   if(data?.error)throw new Error(data.error);
-   setLatestOutputs(data.outputs??[]);setPrompt("");setNotice(data.message||"Proses agen selesai.");await refresh();
-  }catch(err){setError(err instanceof Error?err.message:"Proses agen gagal.");await refresh()}finally{setRunning(false)}
+   for(let index=0;index<tasks.length;index++){
+    const task=tasks[index];
+    setNotice(staged?"Tahap "+(index+1)+"/"+tasks.length+": "+task.title+" — setiap tahap disimpan sebagai proses tersendiri.":"Mengirim instruksi kepada agen...");
+    const {data,error:invokeError}=await supabase.functions.invoke("nexora-agent-orchestrator",{
+     body:{channel_id:channelId,prompt:task.prompt,agent_ids:selected,provider,...(staged?{workflow_mode:"web_studio_staged"}:{})}
+    });
+    const failureDetail=Array.isArray(data?.failures)?data.failures.join("; "):"";
+    if(invokeError||data?.error||data?.ok===false){
+     throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") gagal: "+(data?.error||failureDetail||invokeError?.message||"Agen tidak memberikan hasil."));
+    }
+    const outputs=Array.isArray(data?.outputs)?data.outputs:[];
+    if(outputs.length===0)throw new Error("Tahap "+(index+1)+"/"+tasks.length+" ("+task.title+") belum menghasilkan respons.");
+    for(const output of outputs){
+     collected.push({
+      agent_id:staged?output.agent_id+"-"+(index+1):output.agent_id,
+      agent_name:staged?"4G Web Studio AI · "+task.title:output.agent_name,
+      response:output.response
+     });
+    }
+    setLatestOutputs([...collected]);
+   }
+   setPrompt("");
+   setNotice(staged?"Selesai: "+tasks.length+" dari "+tasks.length+" tahap Web Studio berhasil. Seluruh hasil tersimpan sebagai draft internal di Team Chat.":"Proses agen selesai. Hasil tersimpan sebagai draft internal.");
+   await refresh();
+  }catch(err){
+   setLatestOutputs([...collected]);
+   setError(err instanceof Error?err.message:"Proses agen gagal.");
+   await refresh();
+  }finally{setRunning(false)}
  }
+
  return <div className="feature-page">
   <div className="page-intro"><span className="eyebrow">BUILD 08 · AI RUNTIME & ORCHESTRATION</span><h2>4G AI Orchestrator</h2><p>Kirim satu instruksi kepada 1–3 agen yang sudah diizinkan Founder. Orchestrator menjalankan analisis teks dan menulis respons ke Team Chat.</p></div>
   <div className={runtimeEnabled&&providerReady?"orchestrator-status ready":"orchestrator-status"}><div className="orchestrator-status-icon"><Cpu size={20}/></div><div className="orchestrator-status-copy"><b>{demoMode?"Database belum dihubungkan":runtimeEnabled?"AI Runtime aktif":"AI Runtime nonaktif"}</b><span>{demoMode?"Memerlukan Supabase, Edge Function, dan provider AI.":providerDiagnostic?"Health check gagal · "+providerDiagnostic:providerReady?(providerLabels[provider]||provider)+" tersedia · "+providerModel:"Provider "+(providerLabels[provider]||provider)+" belum siap. Periksa Secrets dan jalankan refresh."}</span></div><span className="orchestrator-status-tag">{providerDiagnostic?"CHECK ERROR":runtimeEnabled&&providerReady?"READY":"SETUP REQUIRED"}</span></div>
@@ -120,6 +174,7 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
     <div className="orchestrator-agent-picker">{agentOptions.map(agent=><label key={agent.id} className={selected.includes(agent.id)?"orchestrator-agent selected":agent.enabled?"orchestrator-agent":"orchestrator-agent disabled"}><input type="checkbox" checked={selected.includes(agent.id)} onChange={()=>toggleAgent(agent.id)} disabled={!agent.enabled||(!selected.includes(agent.id)&&selected.length>=maximum)}/><span><b>{agent.name}</b><small>{agent.role_title}</small></span><em>{selected.includes(agent.id)?"DIPILIH":agent.enabled?"SIAP":"NONAKTIF"}</em></label>)}</div>
     {enabledCount===0&&<p className="muted">Belum ada agen aktif. Aktifkan agen yang diperlukan melalui Agent Control Center; semua agen tetap tidak bisa berjalan sebelum AI Runtime diaktifkan Founder.</p>}
     <label className="feature-field"><span>Instruksi Founder</span><textarea rows={6} maxLength={4000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Contoh: Analisis peluang layanan website untuk UMKM dan siapkan rekomendasi awal..."/></label>
+    {shouldRunWebStudioInStages(selected,prompt.trim())&&<p className="muted">Mode Web Studio bertahap aktif: instruksi akan dipecah menjadi 5 proses singkat (paket, harga, sitemap, alur/maintenance, lalu tools/proposal). Hasil yang sudah selesai tetap tersimpan bila salah satu tahap gagal.</p>}
     <div className="orchestrator-compose-foot"><small>{prompt.length}/4000 · Respons masuk ke ruang Team Chat.</small><button className="primary" onClick={()=>void runAgents()} disabled={running||!runtimeEnabled||!providerReady||loading||!prompt.trim()||selected.length===0}><Play size={15}/>{running?"Menjalankan agen...":"Jalankan agen"}</button></div>
     {error&&<p className="feature-error">{error}</p>}{notice&&<p className="feature-success">{notice}</p>}
     <div className="orchestrator-approval-note"><ShieldCheck size={16}/><span>Mode text-only dan approval-first. Agen tidak mempunyai tools untuk transaksi, publikasi, pembayaran, pesan eksternal, atau perubahan produksi.</span></div>
