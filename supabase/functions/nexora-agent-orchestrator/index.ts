@@ -128,7 +128,14 @@ Deno.serve(async(req:Request)=>{
    let testResponse="";
    if(testProviderId==="gemini"){
     const testPayload={model:testConfig.model,input:"Balas tepat dengan frasa: KONEKSI BERHASIL.",store:false,generation_config:{max_output_tokens:64}};
-    const testRes=await fetchWithTransientRetry(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(30000),body:JSON.stringify(testPayload)});
+    let testRes:Response;
+    try{
+     testRes=await fetchWithTransientRetry(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(75000),body:JSON.stringify(testPayload)});
+    }catch(e){
+     const timeoutMessage=e instanceof Error?e.message:String(e);
+     if(/timed out|timeout/i.test(timeoutMessage))throw new Error("Gemini tidak merespons dalam 75 detik. Sesi Founder dan database sudah lolos; yang terlambat adalah respons model. Tidak ada agen yang dijalankan.");
+     throw e;
+    }
     const testData=await read(testRes);if(!testRes.ok)throw new Error(providerError(testData,testRes.status));
     testResponse=typeof testData?.output_text==="string"?testData.output_text:(testData?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text).join("\\n");
    }else{
