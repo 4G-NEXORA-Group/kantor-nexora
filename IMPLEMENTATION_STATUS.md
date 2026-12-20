@@ -169,3 +169,22 @@ Status koneksi:
 1. Founder reloads the website with Ctrl+Shift+R, signs in, opens AI Orchestrator and clicks refresh.
 2. Verify health check no longer returns HTTP 400; Gemini should appear as configured if its Supabase secrets are present.
 3. If the check still fails, inspect the new `health_error` diagnostic and corresponding version 8 function logs; do not ask for or log any API key value.
+
+
+## 12. Fix permission error for runtime settings — 20 Desember 2026
+
+- Setelah perbaikan profiles, health check melaporkan error berikutnya: permission denied for table agent_runtime_settings.
+- Pemeriksaan katalog PostgreSQL menunjukkan RLS aktif pada public.agent_runtime_settings; role authenticated memiliki izin SELECT dan policy khusus Founder, sedangkan role service_role tidak memiliki izin SELECT pada tabel ini.
+- Edge Function sebelumnya membaca tabel kontrol ini menggunakan service-role. Query diperbaiki agar memakai SUPABASE_ANON_KEY bersama JWT sesi Founder. Kebijakan RLS Founder tetap diterapkan; tidak ada grant tabel tambahan kepada role publik maupun service-role.
+- Edge Function nexora-agent-orchestrator berhasil dideploy sebagai versi 9, dengan verify_jwt=true.
+- Source Edge Function di repository GitHub disinkronkan dengan versi deployment 9.
+- AI Runtime tetap OFF; seluruh agen tetap disabled. Tidak ada prompt agen, transaksi, publikasi, atau tindakan eksternal yang dijalankan dalam perbaikan ini.
+- Health check belum dapat diverifikasi dari sisi asisten karena memerlukan sesi login Founder di browser. Hasil akhir harus dikonfirmasi dari UI AI Orchestrator.
+
+### Verifikasi Founder
+
+1. Buka website 4G NEXORA dan login sebagai Founder.
+2. Lakukan hard refresh dengan Ctrl+Shift+R.
+3. Buka AI Orchestrator dan tekan tombol refresh/check provider.
+4. Jika berhasil, panel tidak lagi menampilkan permission denied for table agent_runtime_settings. Periksa juga apakah Google Gemini menjadi TERKONFIGURASI; jika tetap belum diatur, kirim diagnostic terbaru tanpa mengirim API key.
+5. Jangan aktifkan Runtime atau agen sampai health check dan uji provider dinyatakan berhasil serta Founder menyetujui pilot.
