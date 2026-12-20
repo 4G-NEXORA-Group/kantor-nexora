@@ -43,7 +43,11 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
    setSelected(previous=>{
     const stillEnabled=previous.filter(id=>options.some(a=>a.id===id&&a.enabled)).slice(0,limit);
     if(stillEnabled.length)return stillEnabled;
-    const firstEnabled=options.find(a=>a.enabled);
+    // Prioritize the agreed revenue pilot agent instead of alphabetical order.
+    const preferredPilot=["web","media","sales"]
+      .map(id=>options.find(a=>a.id===id&&a.enabled))
+      .find((agent):agent is AgentOption=>Boolean(agent));
+    const firstEnabled=preferredPilot||options.find(a=>a.enabled);
     return firstEnabled?[firstEnabled.id]:[];
    });
   }
