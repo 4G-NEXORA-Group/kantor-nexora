@@ -60,6 +60,28 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
+async function fetchGeminiWithCapacityRetry(endpoint:string,init:RequestInit,model:string,maxAttempts=2):Promise<Response>{
+ let last:Response|null=null;
+ for(let attempt=0;attempt<maxAttempts;attempt++){
+  last=await fetch(endpoint,init);
+  if(last.ok||attempt===maxAttempts-1||last.status!==503)return last;
+  const errorData=await read(last.clone());
+  const providerMessage=String(errorData?.error?.message||errorData?.message||"");
+  const isCapacity=/high demand|overload|capacity|temporarily unavailable|unavailable/i.test(providerMessage);
+  if(!isCapacity)return last;
+  const retryAfterSeconds=Number(last.headers.get("retry-after"));
+  if(Number.isFinite(retryAfterSeconds)&&retryAfterSeconds>8){
+   console.warn("gemini-capacity-retry-skipped",JSON.stringify({model,status:last.status,retry_after_seconds:retryAfterSeconds}));
+   return last;
+  }
+  const delayMs=Number.isFinite(retryAfterSeconds)&&retryAfterSeconds>0?retryAfterSeconds*1000:1500*Math.pow(2,attempt);
+  console.warn("gemini-capacity-retry",JSON.stringify({model,status:last.status,attempt:attempt+1,max_attempts:maxAttempts,delay_ms:delayMs}));
+  await new Promise(resolve=>setTimeout(resolve,delayMs));
+ }
+ if(last)return last;
+ throw new Error("Gemini request did not start.");
+}
+
 async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8192,timeoutMs=40000){
  const c=a.configuration||{};
  const system=[
@@ -117,8 +139,9 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
   const providerRequestStartedAt=Date.now();
   if(provider.id==="gemini"){
    console.info("gemini-generate-content-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
-   // One request only: avoid duplicate generation/usage if the first request is merely slow.
-   response=await fetch(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
+   // Retry once only for an explicit transient HTTP 503 capacity/overload response.
+   // Slow requests and permanent/configuration errors are never retried.
+   response=await fetchGeminiWithCapacityRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)},provider.model,2);
    console.info("gemini-generate-content-http-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
   }else{
    response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
@@ -133,7 +156,11 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
   throw error;
  }
  let data=await read(response);
- if(!response.ok)throw new Error(providerError(data,response.status));
+ if(!response.ok){
+  const message=providerError(data,response.status);
+  if(provider.id==="gemini")console.error("gemini-provider-http-error",JSON.stringify({model:provider.model,http_status:response.status,error:message}));
+  throw new Error(provider.label+" HTTP "+response.status+": "+message);
+ }
 
  if(provider.id==="gemini"){
   const candidate=data?.candidates?.[0]||{};
