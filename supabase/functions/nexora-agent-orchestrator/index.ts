@@ -82,6 +82,55 @@ async function fetchGeminiWithCapacityRetry(endpoint:string,init:RequestInit,mod
  throw new Error("Gemini request did not start.");
 }
 
+async function readGeminiStream(response:Response):Promise<{data:Row;text:string;first_chunk_ms:number|null}>{
+ if(!response.body)throw new Error("Gemini mengembalikan respons streaming tanpa body.");
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let buffer="",answer="",firstChunkMs:number|null=null,latestCandidate:Row|null=null,latestUsage:Row|null=null,promptFeedback:Row|null=null;
+ const startedAt=Date.now();
+ const consumeEvent=(event:string)=>{
+  for(const line of event.split(/\\r?\\n/)){
+   if(!line.startsWith("data:"))continue;
+   const raw=line.slice(5).trim();
+   if(!raw||raw==="[DONE]")continue;
+   let item:Row;
+   try{item=JSON.parse(raw)}catch{continue}
+   if(item.error)throw new Error(typeof item.error.message==="string"?item.error.message:"Gemini streaming mengembalikan kesalahan.");
+   const candidate=item?.candidates?.[0];
+   if(candidate){
+    latestCandidate=candidate;
+    const parts=candidate?.content?.parts;
+    if(Array.isArray(parts)){
+     for(const part of parts){
+      if(typeof part?.text==="string"&&part.thought!==true){
+       if(firstChunkMs===null)firstChunkMs=Date.now()-startedAt;
+       answer+=part.text;
+      }
+     }
+    }
+   }
+   if(item?.usageMetadata)latestUsage=item.usageMetadata;
+   if(item?.promptFeedback)promptFeedback=item.promptFeedback;
+  }
+ };
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(value)buffer+=decoder.decode(value,{stream:!done});
+   if(done)break;
+   const events=buffer.split(/\\r?\\n\\r?\\n/);
+   buffer=events.pop()||"";
+   for(const event of events)consumeEvent(event);
+  }
+  if(buffer.trim())consumeEvent(buffer);
+ }finally{
+  reader.releaseLock();
+ }
+ const candidate=latestCandidate?{...latestCandidate,content:{...(latestCandidate.content||{}),parts:[{text:answer}]}}:null;
+ const data:Row={candidates:candidate?[candidate]:[],usageMetadata:latestUsage,promptFeedback};
+ if(!answer.trim())throw new Error("Gemini streaming selesai tanpa teks jawaban. Periksa finishReason dan status model.");
+ return {data,text:answer,first_chunk_ms:firstChunkMs};
+}
+
 async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8192,timeoutMs=40000){
  const c=a.configuration||{};
  const system=[
@@ -100,8 +149,8 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  const headers:Record<string,string>={"Content-Type":"application/json"};
  let endpoint="",payload:Row={},extract:(data:any)=>string=()=> "";
  if(provider.id==="gemini"){
-  // Use the model's explicitly supported GenerateContent method and return normal candidate/usage data.
-  endpoint=provider.base+"/models/"+encodeURIComponent(provider.model)+":generateContent";
+  // Use official Gemini Server-Sent Events so text can be read as it is generated.
+  endpoint=provider.base+"/models/"+encodeURIComponent(provider.model)+":streamGenerateContent?alt=sse";
   headers["x-goog-api-key"]=provider.key;
   payload={
    systemInstruction:{parts:[{text:system}]},
@@ -138,11 +187,11 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  try{
   const providerRequestStartedAt=Date.now();
   if(provider.id==="gemini"){
-   console.info("gemini-generate-content-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
+   console.info("gemini-stream-request-start",JSON.stringify({model:provider.model,timeout_ms:timeoutMs}));
    // Retry once only for an explicit transient HTTP 503 capacity/overload response.
    // Slow requests and permanent/configuration errors are never retried.
    response=await fetchGeminiWithCapacityRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)},provider.model,2);
-   console.info("gemini-generate-content-http-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
+   console.info("gemini-stream-http-response",JSON.stringify({model:provider.model,http_status:response.status,elapsed_ms:Date.now()-providerRequestStartedAt}));
   }else{
    response=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
   }
@@ -155,7 +204,16 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
   }
   throw error;
  }
- let data=await read(response);
+ let data:Row;
+ let geminiStreamText="";
+ if(provider.id==="gemini"&&response.ok){
+  const streamed=await readGeminiStream(response);
+  data=streamed.data;
+  geminiStreamText=streamed.text;
+  console.info("gemini-stream-result",JSON.stringify({model:provider.model,first_chunk_ms:streamed.first_chunk_ms,finish_reason:data?.candidates?.[0]?.finishReason||"not_reported",output_characters:geminiStreamText.length,prompt_tokens:data?.usageMetadata?.promptTokenCount??null,output_tokens:data?.usageMetadata?.candidatesTokenCount??null}));
+ }else{
+  data=await read(response);
+ }
  if(!response.ok){
   const message=providerError(data,response.status);
   if(provider.id==="gemini")console.error("gemini-provider-http-error",JSON.stringify({model:provider.model,http_status:response.status,error:message}));
@@ -176,7 +234,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
  }else if((provider.id==="openai" || provider.id==="perplexity" || provider.id==="meta" || provider.id==="openrouter") && data?.choices?.[0]?.finish_reason==="length"){
   throw new Error("Provider menghentikan jawaban karena batas token; respons belum lengkap.");
  }
- const answer=extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
+ const answer=provider.id==="gemini"?geminiStreamText:extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
  return answer.trim().slice(0,12000);
 }
 
@@ -190,7 +248,7 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
  const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,providers,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts}=args;
  const context=[...args.context],outputs:Row[]=[],failures:string[]=[];
  const wallDeadline=Date.now()+132000;
- const perAgentTimeoutMs=selected.length===1?85000:selected.length===2?57000:39000;
+ const perAgentTimeoutMs=selected.length===1?105000:selected.length===2?57000:39000;
  try{
   for(const agent of selected){
    if(Date.now()>wallDeadline-12000){
@@ -207,7 +265,7 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
     const assignedModel=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
     const agentProvider={...baseProvider,model:assignedModel};
     const remaining=Math.max(10000,wallDeadline-Date.now()-8000);
-    const answer=await ask(agent,prompt,context,agentProvider,8192,Math.min(perAgentTimeoutMs,remaining));
+    const answer=await ask(agent,prompt,context,agentProvider,4096,Math.min(perAgentTimeoutMs,remaining));
     if(prompt.length>500&&answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
     await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:agent.name,content:answer}]});
     try{
