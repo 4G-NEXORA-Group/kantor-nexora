@@ -85,3 +85,34 @@ Edge Function `nexora-agent-orchestrator` aktif pada Supabase:
 ## Kebijakan kendali
 
 Arsitektur tetap **approval-first** sesuai keputusan Founder. Agen boleh membantu riset, analisis, perencanaan, dokumentasi, dan draft internal. Tindakan eksternal, finansial, legal, publikasi, perubahan produksi, dan akses data sensitif tetap membutuhkan persetujuan Founder.
+
+## 7. Multi-provider AI Gateway — 20 Desember 2026
+
+Perubahan yang sudah dikomit ke repository:
+- Edge Function `nexora-agent-orchestrator` kini mempunyai adapter server-side untuk Gemini Interactions API, OpenAI Chat Completions, Anthropic Messages API, Perplexity Chat Completions, dan OpenRouter.
+- Opsi Meta menggunakan model Meta Llama melalui OpenRouter; ini bukan integrasi aplikasi konsumen Meta AI.
+- Founder AI Orchestrator kini memiliki pilihan provider. Pilihan hanya dapat dieksekusi jika provider dan model telah dikonfigurasi.
+- Gemini menjadi provider default melalui `AI_PRIMARY_PROVIDER=gemini`; model default yang didokumentasikan adalah `gemini-3.8-flash`.
+- Gemini request menggunakan `store:false`; riwayat aplikasi tetap disimpan di Supabase.
+- Tidak ada automatic provider fallback. Jika provider yang dipilih belum dikonfigurasi, permintaan ditolak sehingga tidak ada biaya tersembunyi karena perpindahan provider.
+- Dokumen panduan provider diperbarui pada `AI_PROVIDER_SETUP.md`.
+
+Status deployment:
+- Edge Function berhasil dideploy sebagai versi 3 dan tetap mewajibkan JWT.
+- Commit antarmuka dan panduan memicu workflow Build Check dan GitHub Pages deployment. Status akhir workflow harus diperiksa pada GitHub Actions sebelum dinyatakan lulus.
+
+Status koneksi:
+- Secret Gemini belum diverifikasi/ditambahkan dalam proyek pada saat pembaruan ini.
+- AI Runtime tetap OFF dan 21 agen tetap disabled.
+- Provider health check dan uji respons nyata belum dilakukan karena memerlukan Gemini API key dan sesi Founder.
+- Jangan aktifkan billing atau memasukkan provider berbayar tanpa persetujuan Founder.
+- Local AI/Ollama memerlukan NEXORA Worker terpisah dan belum menjadi bagian dari Edge Function cloud.
+
+## 8. Langkah berikutnya untuk pilot
+
+1. Founder membuat Gemini API key di Google AI Studio dan memastikan proyek memenuhi syarat Free Tier tanpa mengaktifkan billing.
+2. Founder menyimpan `AI_PRIMARY_PROVIDER=gemini`, `GEMINI_API_KEY`, dan `GEMINI_MODEL=gemini-3.8-flash` di Supabase Edge Function Secrets.
+3. Founder membuka AI Orchestrator, refresh health check, dan memverifikasi Gemini muncul sebagai provider configured.
+4. Aktifkan hanya 4G Web Studio AI sebagai pilot pertama melalui Agent Governance.
+5. Setelah itu Founder memutuskan apakah runtime boleh diaktifkan untuk satu permintaan uji.
+6. Verifikasi respons Team Chat, run log, dan penanganan error sebelum mengaktifkan agen tambahan.
