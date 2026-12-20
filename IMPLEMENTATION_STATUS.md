@@ -203,3 +203,15 @@ Status koneksi:
 - Verified Supabase state: exactly 3 agents are enabled/allowed, 18 agents remain disabled, `runtime_enabled = false`, `require_founder_approval = true`, and maximum agents per process remains 3.
 - This enables the three agents for a controlled pilot but does not start them. A separate Founder decision is still required to turn on global AI Runtime and submit an operational prompt.
 - Gemini is the only provider currently configured and successfully tested. Provider selection currently applies per Orchestrator request; persistent provider/model assignment per agent is a follow-up implementation task. Additional providers must be configured only after Founder approves the provider and any potential cost. There is no automatic provider fallback.
+
+
+## 15. Founder-approved three-agent operational pilot — 20 Desember 2026
+
+- Founder explicitly approved proceeding with a limited first operating test, with the objective of creating sellable business deliverables. This is not a guarantee of client acquisition or revenue.
+- Supabase `agent_runtime_settings` now has `runtime_enabled = true`, `require_founder_approval = true`, and `max_agents_per_run = 3`.
+- Exactly these three agents are enabled: `web`, `media`, `sales`. The other 18 remain disabled.
+- The runtime was enabled under the authenticated Founder role after verifying the three-agent allowlist. No provider was switched; Gemini remains the only configured and tested provider.
+- Edge Function `nexora-agent-orchestrator` is active at version 14 with JWT verification. Each sequential agent request has a 35-second timeout to leave time within the Supabase Free 150-second request ceiling; the separate Gemini diagnostic timeout remains 75 seconds.
+- No operational `agent_runs` have yet been created. Runtime is ready but does not execute in the background; a Founder must submit a prompt from the AI Orchestrator UI.
+- First operating test should request an internal, sale-ready UMKM website offer, marketing assets, and sales follow-up plan. Do not send external messages, publish, take payments, or treat AI-generated prices as market-verified without Founder review.
+- Additional providers and persistent provider-per-agent assignment are planned as a separate phase. Do not add provider keys or incur paid-provider usage without explicit Founder approval.
