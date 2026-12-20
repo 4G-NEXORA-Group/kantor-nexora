@@ -125,7 +125,8 @@ async function readGeminiStream(response:Response):Promise<{data:Row;text:string
  }finally{
   reader.releaseLock();
  }
- const candidate=latestCandidate?{...latestCandidate,content:{...(latestCandidate.content||{}),parts:[{text:answer}]}}:null;
+ const candidateSnapshot=latestCandidate as Row|null;
+ const candidate=candidateSnapshot?{...candidateSnapshot,content:{...(candidateSnapshot.content||{}),parts:[{text:answer}]}}:null;
  const data:Row={candidates:candidate?[candidate]:[],usageMetadata:latestUsage,promptFeedback};
  if(!answer.trim())throw new Error("Gemini streaming selesai tanpa teks jawaban. Periksa finishReason dan status model.");
  return {data,text:answer,first_chunk_ms:firstChunkMs};
