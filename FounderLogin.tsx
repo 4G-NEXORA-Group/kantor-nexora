@@ -52,7 +52,7 @@ export default function FounderLogin({ onSubmit, onForgotPassword }: Props) {
   return <main className="founder-auth-shell">
     <div className="founder-auth-card">
       <div className="founder-auth-brand">
-        <img className="founder-auth-logo" src={import.meta.env.BASE_URL+"brand/4g-group-logo.svg"} alt="Logo 4G Group"/>
+        <img className="founder-auth-logo" src={import.meta.env.BASE_URL+"brand/4g-nexora-logo.jpg"} alt="Logo 4G Group"/>
         <div><b>4G NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div>
       </div>
       <div className="founder-auth-icon"><LockKeyhole size={23}/></div>

@@ -8,5 +8,12 @@
   "orientation": "portrait-primary",
   "background_color": "#0D1117",
   "theme_color": "#0D1117",
-  "icons": [{"src":"./brand/4g-group-logo.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "icons": [
+    {
+      "src": "./brand/4g-nexora-logo.jpg",
+      "sizes": "128x128",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
 }

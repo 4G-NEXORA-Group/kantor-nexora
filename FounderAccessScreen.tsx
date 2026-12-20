@@ -12,7 +12,7 @@ export default function FounderAccessScreen({ title, message, email, onSignOut, 
   return <main className="founder-auth-shell">
     <div className="founder-auth-card founder-access-card">
       <div className="founder-auth-brand">
-        <img className="founder-auth-logo" src={import.meta.env.BASE_URL+"brand/4g-group-logo.svg"} alt="Logo 4G Group"/>
+        <img className="founder-auth-logo" src={import.meta.env.BASE_URL+"brand/4g-nexora-logo.jpg"} alt="Logo 4G Group"/>
         <div><b>4G NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div>
       </div>
       <div className="founder-auth-icon">{loading ? <LockKeyhole size={23}/> : <ShieldAlert size={23}/>}</div>
