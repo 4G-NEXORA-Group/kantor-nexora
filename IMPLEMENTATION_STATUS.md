@@ -154,3 +154,18 @@ Status koneksi:
 3. Periksa pesan diagnostik yang tampil. Jika health check berhasil, `gemini_api_key_present` harus true, `gemini_model` harus gemini-3.8-flash, dan configured provider list harus memuat gemini.
 4. Jika key presence false, periksa ulang hanya nama secret dan proyek Supabase. Jangan kirim API key.
 5. Jika key presence true tetapi generation gagal, periksa error Google API dan kuota/eligibility Free Tier tanpa mengaktifkan billing.
+
+## 11. Fix permission error for Founder health check — 20 Desember 2026
+
+- Supabase function logs identified the exact failure: `permission denied for table profiles` during the Founder profile lookup in `nexora-agent-orchestrator`.
+- `public.profiles` has the RLS policy `read own profile` for role `authenticated`, allowing the row where `id = auth.uid()`.
+- The function previously attempted to query `profiles` using the service-role key. It now reads the caller's own profile using `SUPABASE_ANON_KEY` and the authenticated Founder JWT, applying the existing RLS policy; service-role remains server-only for backend operations that need elevated access.
+- Request mode is parsed before profile lookup so a health-check authorization/lookup error can be diagnosed as a health-check issue rather than incorrectly reported as an unknown mode.
+- Edge Function `nexora-agent-orchestrator` deployed successfully as version 8 with JWT verification still enabled.
+- Runtime remains OFF and all 21 profiles remain disabled. A successful health check is still pending confirmation from the authenticated Founder UI.
+
+### Next verification
+
+1. Founder reloads the website with Ctrl+Shift+R, signs in, opens AI Orchestrator and clicks refresh.
+2. Verify health check no longer returns HTTP 400; Gemini should appear as configured if its Supabase secrets are present.
+3. If the check still fails, inspect the new `health_error` diagnostic and corresponding version 8 function logs; do not ask for or log any API key value.
