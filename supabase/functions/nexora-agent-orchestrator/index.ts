@@ -6,6 +6,18 @@ type Row=Record<string,any>;
 function reply(v:Row,s=200){return new Response(JSON.stringify(v),{status:s,headers:CORS})}
 function env(n:string,d=""){return Deno.env.get(n)?.trim()||d}
 async function read(res:Response):Promise<any>{const t=await res.text();if(!t)return null;try{return JSON.parse(t)}catch{return{message:t.slice(0,400)}}}
+async function fetchWithTransientRetry(input:string|URL,init:RequestInit,maxAttempts=3):Promise<Response>{
+ let last:Response|null=null;
+ for(let attempt=0;attempt<maxAttempts;attempt++){
+  last=await fetch(input,init);
+  if(![500,502,503,504].includes(last.status)||attempt===maxAttempts-1)return last;
+  const retryAfter=Number(last.headers.get("retry-after"));
+  const delay=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,4000):1000*Math.pow(2,attempt);
+  await new Promise(resolve=>setTimeout(resolve,delay));
+ }
+ if(last)return last;
+ throw new Error("Provider request did not start.");
+}
 async function db<T>(url:string,key:string,bearer:string,path:string,o:Row={}):Promise<T>{
  const h:Record<string,string>={apikey:key,Authorization:"Bearer "+bearer,"Content-Type":"application/json"};if(o.prefer)h.Prefer=o.prefer;
  const r=await fetch(url+"/rest/v1/"+path,{method:o.method||"GET",headers:h,body:o.body===undefined?undefined:JSON.stringify(o.body)});
@@ -83,7 +95,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
    return "";
   };
  }
- const r=await fetch(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(60000),body:JSON.stringify(payload)});
+ const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(60000),body:JSON.stringify(payload)});
  const data=await read(r);if(!r.ok)throw new Error(providerError(data,r.status));
  const answer=extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
  return answer.trim().slice(0,12000);
@@ -116,7 +128,7 @@ Deno.serve(async(req:Request)=>{
    let testResponse="";
    if(testProviderId==="gemini"){
     const testPayload={model:testConfig.model,input:"Balas tepat dengan frasa: KONEKSI BERHASIL.",store:false,generation_config:{max_output_tokens:64}};
-    const testRes=await fetch(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(30000),body:JSON.stringify(testPayload)});
+    const testRes=await fetchWithTransientRetry(testConfig.base+"/interactions",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":testConfig.key},signal:AbortSignal.timeout(30000),body:JSON.stringify(testPayload)});
     const testData=await read(testRes);if(!testRes.ok)throw new Error(providerError(testData,testRes.status));
     testResponse=typeof testData?.output_text==="string"?testData.output_text:(testData?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text).join("\\n");
    }else{
