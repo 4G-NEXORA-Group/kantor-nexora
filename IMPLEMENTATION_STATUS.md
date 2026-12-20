@@ -116,3 +116,24 @@ Status koneksi:
 4. Aktifkan hanya 4G Web Studio AI sebagai pilot pertama melalui Agent Governance.
 5. Setelah itu Founder memutuskan apakah runtime boleh diaktifkan untuk satu permintaan uji.
 6. Verifikasi respons Team Chat, run log, dan penanganan error sebelum mengaktifkan agen tambahan.
+
+## 9. Status AI Employees — 20 Desember 2026 (pembaruan setelah Gemini secrets)
+
+- Project Supabase `4G-NEXORA-VHQ` masih `ACTIVE_HEALTHY`.
+- Edge Function `nexora-agent-orchestrator` aktif, `verify_jwt=true`; versi deployment tercatat 5 pada daftar fungsi.
+- Multi-provider gateway mendukung Gemini Interactions API, OpenAI Chat Completions, Anthropic Messages API, Perplexity Chat Completions, Meta Llama via OpenRouter, dan OpenRouter umum.
+- Gemini default model dikoreksi ke `gemini-helium`, menggunakan Google AI Studio-compatible API key, endpoint Interactions API, header `Api-Revision: 2026-05-20`, serta `store:false`.
+- Founder melaporkan tiga secrets Gemini sudah disimpan di Supabase: `AI_PRIMARY_PROVIDER=gemini`, `GEMINI_API_KEY`, dan `GEMINI_MODEL=gemini-helium`. Secret value tidak dibaca atau disimpan di repository.
+- Koneksi belum dinyatakan lulus health check sampai halaman AI Orchestrator memanggil mode health dengan sesi Founder dan menunjukkan Gemini sebagai `TERKONFIGURASI`.
+- Build check dan GitHub Pages deployment untuk commit `3c5e6e08bcb12fa0a735899ecd7f3080d47369c8` berhasil.
+- Database saat verifikasi tetap menunjukkan `runtime_enabled=false`, `require_founder_approval=true`, 21 agen disabled. Ini disengaja sampai health check berhasil dan Founder menyetujui pilot.
+- Tidak ada uji prompt yang dijalankan oleh asisten karena sesi Founder/API key tidak tersedia pada pemeriksaan sisi server ini; Founder harus memicu health check dari website.
+
+### Langkah pilot berikutnya
+
+1. Founder login ke website, buka AI Orchestrator, dan tekan refresh.
+2. Pastikan Gemini tampil `TERKONFIGURASI` beserta model `gemini-helium`.
+3. Buka Agent Governance dan aktifkan hanya `4G Web Studio AI` setelah review mandat dan persetujuan Founder.
+4. Founder secara sadar mengaktifkan AI Runtime untuk uji satu prompt internal sintetis.
+5. Periksa respons Team Chat, riwayat run, log penggunaan Gemini di AI Studio, serta pastikan tidak ada prompt berisi data sensitif.
+6. Jika provider mengembalikan 403/429, jangan aktifkan billing; catat error code/message tanpa membagikan API key dan periksa proyek serta rate limit di AI Studio.
