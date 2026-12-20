@@ -43,7 +43,7 @@ function providerConfigs():Record<ProviderId,ProviderConfig>{
 function validProvider(value:unknown):value is ProviderId{return typeof value==="string"&&(providerIds as string[]).includes(value)}
 function providerSummary(configs:Record<ProviderId,ProviderConfig>){
  const configured=providerIds.filter(id=>Boolean(configs[id].key&&configs[id].model));
- return {configured_providers:configured,provider_models:Object.fromEntries(providerIds.map(id=>[id,configs[id].model||""]))};
+ return {configured_providers:configured,configured_provider_keys:providerIds.filter(id=>Boolean(configs[id].key)),provider_models:Object.fromEntries(providerIds.map(id=>[id,configs[id].model||""]))};
 }
 
 async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean}>{
@@ -182,12 +182,12 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
 
 type AgentRunExecution={
  url:string;anon:string;token:string;service:string;founderId:string;founderEmail:string;founderName:string;
- room:string;prompt:string;context:Row[];selected:Row[];provider:ProviderConfig;runId:string;
+ room:string;prompt:string;context:Row[];selected:Row[];providers:Record<ProviderId,ProviderConfig>;defaultProviderId:ProviderId;runId:string;
  activeJob:string|null;activeRoom:string|null;activeTitle:string;attempts:number;
 };
 
 async function processAgentRun(args:AgentRunExecution):Promise<void>{
- const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,provider,runId,activeJob,activeRoom,activeTitle,attempts}=args;
+ const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,providers,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts}=args;
  const context=[...args.context],outputs:Row[]=[],failures:string[]=[];
  const wallDeadline=Date.now()+132000;
  const perAgentTimeoutMs=selected.length===1?85000:selected.length===2?57000:39000;
@@ -200,8 +200,13 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
    const stepRows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:agent.id,status:"running"}]});
    const stepId=stepRows?.[0]?.id;
    try{
+    const agentConfiguration=agent.configuration||{};
+    const assignedProviderId=validProvider(agentConfiguration.provider_id)?agentConfiguration.provider_id:defaultProviderId;
+    const baseProvider=providers[assignedProviderId];
+    const assignedModel=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
+    const agentProvider={...baseProvider,model:assignedModel};
     const remaining=Math.max(10000,wallDeadline-Date.now()-8000);
-    const answer=await ask(agent,prompt,context,provider,8192,Math.min(perAgentTimeoutMs,remaining));
+    const answer=await ask(agent,prompt,context,agentProvider,8192,Math.min(perAgentTimeoutMs,remaining));
     if(prompt.length>500&&answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
     await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:agent.name,content:answer}]});
     try{
@@ -275,8 +280,9 @@ Deno.serve(async(req:Request)=>{
   if(body.mode==="test_provider"){
    const testProviderId=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
    if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
-   const testConfig=configs[testProviderId];
-   if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum dikonfigurasi. Tidak ada perpindahan otomatis ke provider berbayar."},503);
+   const testModel=typeof body.model==="string"&&body.model.trim()?body.model.trim():configs[testProviderId].model;
+   const testConfig={...configs[testProviderId],model:testModel};
+   if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum memiliki API key atau Model ID. Tidak ada perpindahan otomatis ke provider lain."},503);
    let modelProbe:Row={skipped:testProviderId!=="gemini"};
    if(testProviderId==="gemini"){
     const probeStarted=Date.now();
@@ -305,10 +311,6 @@ Deno.serve(async(req:Request)=>{
   }
   if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval,gmail_notification_ready:Boolean(env("FOUNDER_GMAIL_WEBHOOK_URL")&&env("FOUNDER_GMAIL_WEBHOOK_TOKEN"))});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
-  const requestedProvider=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
-  if(!validProvider(requestedProvider))return reply({error:"Provider AI tidak dikenal."},400);
-  const provider=configs[requestedProvider];
-  if(!provider.key||!provider.model)return reply({error:"Provider "+provider.label+" belum dikonfigurasi. Simpan API key dan model sebagai Edge Function Secrets terlebih dahulu. Tidak ada perpindahan otomatis ke provider berbayar."},503);
   if(settings.require_founder_approval!==true)return reply({error:"Kebijakan Founder approval tidak valid."},403);
 
   let room="",prompt="",agentIds:string[]=[],attempts=0;
@@ -328,8 +330,18 @@ Deno.serve(async(req:Request)=>{
   const recent=await db<Row[]>(url,service,service,"agent_runs?requested_by=eq."+encodeURIComponent(user.id)+"&created_at=gte."+encodeURIComponent(new Date(Date.now()-3600000).toISOString())+"&select=id&limit=100");
   if((recent?.length||0)>=Number(settings.max_runs_per_hour))throw new Error("Batas proses AI per jam tercapai.");
   const selected=await Promise.all(agentIds.map(async id=>{const a=await db<Row[]>(url,service,service,"agent_registry?id=eq."+encodeURIComponent(id)+"&select=id,name,role_title,mission,configuration,enabled&limit=1");if(!a?.[0])throw new Error("Agen "+id+" tidak ditemukan.");if(a[0].enabled!==true)throw new Error("Agen "+id+" masih berstatus blueprint/nonaktif. Aktifkan secara eksplisit melalui Agent Governance sebelum digunakan.");return a[0]}));
+  const routing=selected.map(agent=>{
+   const agentConfiguration=agent.configuration||{};
+   const providerId=validProvider(agentConfiguration.provider_id)?agentConfiguration.provider_id:defaultProviderId;
+   const baseProvider=configs[providerId];
+   const model=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
+   if(!baseProvider.key)throw new Error(agent.name+" diarahkan ke "+baseProvider.label+", tetapi API key provider itu belum disimpan di Supabase Edge Function Secrets. Agen belum dijalankan dan tidak ada perpindahan provider otomatis.");
+   if(!model)throw new Error(agent.name+" diarahkan ke "+baseProvider.label+", tetapi Model ID belum diatur pada Agent Control Center atau Edge Function Secrets.");
+   return {agent_id:agent.id,agent_name:agent.name,provider_id:providerId,provider_label:baseProvider.label,model};
+  });
   const prior=await db<Row[]>(url,service,service,"chat_messages?channel_id=eq."+encodeURIComponent(room)+"&select=sender_type,sender_name,content&order=created_at.desc&limit=8");
-  const runRows=await db<Row[]>(url,service,service,"agent_runs",{method:"POST",prefer:"return=representation",body:[{channel_id:room,requested_by:user.id,prompt,status:"running",provider_model:requestedProvider+"/"+provider.model,started_at:new Date().toISOString()}]});
+  const routingSummary=routing.map(item=>item.agent_name+"="+item.provider_id+"/"+item.model).join("; ");
+  const runRows=await db<Row[]>(url,service,service,"agent_runs",{method:"POST",prefer:"return=representation",body:[{channel_id:room,requested_by:user.id,prompt,status:"running",provider_model:routingSummary.slice(0,500),started_at:new Date().toISOString()}]});
   const runId=runRows?.[0]?.id;if(!runId)throw new Error("Run record tidak dapat dibuat.");activeRun=runId;
   const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
@@ -339,14 +351,14 @@ Deno.serve(async(req:Request)=>{
   EdgeRuntime.waitUntil(processAgentRun({
    url,anon,token,service,founderId:user.id,founderEmail,
    founderName:profile.display_name||"Founder / CEO",room,prompt,context:(prior||[]).reverse(),
-   selected,provider,runId,activeJob,activeRoom,activeTitle,attempts
+   selected,providers:configs,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts
   }));
-  return reply({ok:true,accepted:true,status:"running",run_id:runId,provider:provider.label,model:provider.model,outputs:[],failures:[],message:"Proses diterima. Agen sedang bekerja di latar belakang; hasil akan muncul di Team Chat dan riwayat proses."},202);
+  return reply({ok:true,accepted:true,status:"running",run_id:runId,routing,outputs:[],failures:[],message:"Proses diterima. Setiap agen akan memakai provider dan model yang ditetapkan pada Agent Control Center."},202);
 
  }catch(e){
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
   console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));
-  if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
+  if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],configured_provider_keys:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
   if(requestMode==="test_provider"||requestMode==="test_gmail")return reply({ok:false,error:message},200);
   if(activeJob&&activeUser){
    try{
