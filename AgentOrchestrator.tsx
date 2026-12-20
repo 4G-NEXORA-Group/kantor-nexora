@@ -17,6 +17,7 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
  const [runtimeEnabled,setRuntimeEnabled]=useState(false),[providerReady,setProviderReady]=useState(false),[providerModel,setProviderModel]=useState("");
  const [provider,setProvider]=useState("gemini"),[configuredProviders,setConfiguredProviders]=useState<string[]>([]),[providerModels,setProviderModels]=useState<Record<string,string>>({});
  const [providerDiagnostic,setProviderDiagnostic]=useState("");
+ const [providerTestBusy,setProviderTestBusy]=useState(false),[providerTestResult,setProviderTestResult]=useState(""),[providerTestError,setProviderTestError]=useState("");
  const [maximum,setMaximum]=useState(3),[agentOptions,setAgentOptions]=useState<AgentOption[]>(fallbackAgents),[selected,setSelected]=useState<string[]>([]);
  const [channelId,setChannelId]=useState("hq"),[prompt,setPrompt]=useState(""),[runs,setRuns]=useState<RunRow[]>([]);
  const [latestOutputs,setLatestOutputs]=useState<Array<{agent_id:string;agent_name:string;response:string}>>([]);
@@ -62,6 +63,18 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
   const target=agentOptions.find(a=>a.id===id);
   if(!target?.enabled)return;
   setSelected(previous=>previous.includes(id)?previous.filter(item=>item!==id):previous.length<maximum?[...previous,id]:previous);
+ }
+ async function testProvider(){
+  if(!supabase||!founderId||demoMode||providerTestBusy)return;
+  setProviderTestBusy(true);setProviderTestResult("");setProviderTestError("");setError("");setNotice("");
+  try{
+   const {data,error:invokeError}=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"test_provider",provider}});
+   if(invokeError)throw new Error(invokeError.message||"Permintaan uji provider gagal.");
+   if(data?.ok!==true)throw new Error(data?.error||"Provider belum memberikan respons yang valid.");
+   setProviderTestResult("Berhasil · "+(data.provider||providerLabels[provider])+" · "+(data.model||providerModel)+" · "+String(data.test_response||"Respons diterima").slice(0,180));
+  }catch(err){
+   setProviderTestError(err instanceof Error?err.message:"Uji koneksi provider gagal.");
+  }finally{setProviderTestBusy(false)}
  }
  async function toggleRuntime(){
   if(!supabase||!founderId||demoMode)return;
@@ -112,6 +125,9 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
     <div className="runtime-setting-row"><div><b>Founder approval</b><small>Wajib untuk semua tindakan sensitif.</small></div><span className="runtime-required"><CheckCircle2 size={13}/> WAJIB</span></div>
     <div className="runtime-setting-row"><div><b>Batas agen per proses</b><small>Untuk menjaga biaya dan kualitas hasil.</small></div><strong>{maximum}</strong></div>
     <div className="runtime-setting-row"><div><b>Provider key</b><small>Disimpan sebagai Edge Function Secret, bukan di browser.</small></div><span className={providerReady?"runtime-required":"runtime-missing"}>{providerDiagnostic?"CHECK ERROR":providerReady?"TERSEDIA":"BELUM ADA"}</span></div>
+    <div className="runtime-setting-row"><div><b>Uji koneksi AI</b><small>Mengirim satu prompt diagnostik singkat. Tidak menjalankan agen atau mengubah database.</small></div><button className="primary" onClick={()=>void testProvider()} disabled={providerTestBusy||loading||demoMode||!providerReady}>{providerTestBusy?"Menguji...":"Uji koneksi "+(providerLabels[provider]||provider)}</button></div>
+    {providerTestResult&&<p className="feature-success">{providerTestResult}</p>}
+    {providerTestError&&<p className="feature-error">{providerTestError}</p>}
     <div className="orchestrator-help"><CircleHelp size={15}/><p>Provider dan model dipilih di sini. Simpan API key masing-masing sebagai Supabase Edge Function Secret (misalnya <code>GEMINI_API_KEY</code> dan <code>GEMINI_MODEL</code>). API key tidak pernah dimasukkan di website. Sistem tidak berpindah provider atau menimbulkan tagihan otomatis.</p></div>
     <div className="panel-head orchestrator-history-head"><div><span className="eyebrow">EXECUTION HISTORY</span><h3>Proses terakhir</h3></div><span className="feature-count">{runs.length}</span></div>
     {loading?<p className="muted">Memuat riwayat...</p>:runs.length===0?<p className="muted">Belum ada proses agen.</p>:<div className="orchestrator-runs">{runs.map(run=><article className="orchestrator-run" key={run.id}><div><b>{run.summary||run.prompt.slice(0,90)}</b><small>{new Date(run.created_at).toLocaleString("id-ID")} · {run.response_count} respons</small></div><span className={"run-status "+run.status}>{run.status}</span></article>)}</div>}
