@@ -88,7 +88,7 @@ async function readGeminiStream(response:Response):Promise<{data:Row;text:string
  let buffer="",answer="",firstChunkMs:number|null=null,latestCandidate:Row|null=null,latestUsage:Row|null=null,promptFeedback:Row|null=null;
  const startedAt=Date.now();
  const consumeEvent=(event:string)=>{
-  for(const line of event.split(/\\r?\\n/)){
+  for(const line of event.split(/\r?\n/)){
    if(!line.startsWith("data:"))continue;
    const raw=line.slice(5).trim();
    if(!raw||raw==="[DONE]")continue;
@@ -117,7 +117,7 @@ async function readGeminiStream(response:Response):Promise<{data:Row;text:string
    const {done,value}=await reader.read();
    if(value)buffer+=decoder.decode(value,{stream:!done});
    if(done)break;
-   const events=buffer.split(/\\r?\\n\\r?\\n/);
+   const events=buffer.split(/\r?\n\r?\n/);
    buffer=events.pop()||"";
    for(const event of events)consumeEvent(event);
   }
@@ -128,7 +128,12 @@ async function readGeminiStream(response:Response):Promise<{data:Row;text:string
  const candidateSnapshot=latestCandidate as Row|null;
  const candidate=candidateSnapshot?{...candidateSnapshot,content:{...(candidateSnapshot.content||{}),parts:[{text:answer}]}}:null;
  const data:Row={candidates:candidate?[candidate]:[],usageMetadata:latestUsage,promptFeedback};
- if(!answer.trim())throw new Error("Gemini streaming selesai tanpa teks jawaban. Periksa finishReason dan status model.");
+ if(!answer.trim()){
+  const finishReason=typeof candidateSnapshot?.finishReason==="string"?candidateSnapshot.finishReason:"not_reported";
+  const partCount=Array.isArray(candidateSnapshot?.content?.parts)?candidateSnapshot.content.parts.length:0;
+  console.error("gemini-stream-empty-answer",JSON.stringify({finish_reason:finishReason,part_count:partCount,has_usage:Boolean(latestUsage),has_prompt_feedback:Boolean(promptFeedback)}));
+  throw new Error("Gemini streaming selesai tanpa teks jawaban (finishReason: "+finishReason+", parts: "+partCount+"). Periksa respons model dan format stream.");
+ }
  return {data,text:answer,first_chunk_ms:firstChunkMs};
 }
 
