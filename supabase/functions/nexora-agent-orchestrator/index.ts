@@ -37,7 +37,7 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
-async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
+async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=900){
  const c=a.configuration||{};
  const system=[
   "Identitas: "+a.name+". Jabatan: "+a.role_title+". Misi: "+a.mission+".",
@@ -57,7 +57,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
  if(provider.id==="gemini"){
   endpoint=provider.base+"/interactions";
   headers["x-goog-api-key"]=provider.key;
-  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{temperature:0.3,max_output_tokens:900}};
+  payload={model:provider.model,system_instruction:system,input:userInput,store:false,generation_config:{temperature:0.3,max_output_tokens:maxTokens}};
   extract=(data:any)=>{
    if(typeof data?.output_text==="string")return data.output_text;
    const textParts=(data?.steps||[]).filter((step:any)=>step?.type==="model_output").flatMap((step:any)=>Array.isArray(step.content)?step.content:[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text);
@@ -66,7 +66,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
  }else if(provider.id==="claude"){
   endpoint=provider.base+"/messages";
   headers["x-api-key"]=provider.key;headers["anthropic-version"]="2023-06-01";
-  payload={model:provider.model,max_tokens:900,temperature:0.3,system,messages:[{role:"user",content:userInput}]};
+  payload={model:provider.model,max_tokens:maxTokens,temperature:0.3,system,messages:[{role:"user",content:userInput}]};
   extract=(data:any)=>(data?.content||[]).filter((part:any)=>part?.type==="text"&&typeof part.text==="string").map((part:any)=>part.text).join("\n");
  }else{
   endpoint=provider.base.replace(/\/$/,"")+"/chat/completions";
@@ -75,7 +75,7 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig){
    headers["HTTP-Referer"]="https://4g-nexora-group.github.io/kantor-nexora/";
    headers["X-Title"]="4G NEXORA Group";
   }
-  payload={model:provider.model,temperature:0.3,max_tokens:900,messages:[{role:"system",content:system},{role:"user",content:userInput}]};
+  payload={model:provider.model,temperature:0.3,max_tokens:maxTokens,messages:[{role:"system",content:system},{role:"user",content:userInput}]};
   extract=(data:any)=>{
    const content=data?.choices?.[0]?.message?.content;
    if(typeof content==="string")return content;
@@ -108,6 +108,15 @@ Deno.serve(async(req:Request)=>{
   const defaultProviderId:ProviderId=validProvider(defaultProviderIdRaw)?defaultProviderIdRaw:"gemini";
   const defaultConfig=configs[defaultProviderId];
   const available=providerSummary(configs);
+  if(body.mode==="test_provider"){
+   const testProviderId=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
+   if(!validProvider(testProviderId))return reply({error:"Provider AI tidak dikenal."},400);
+   const testConfig=configs[testProviderId];
+   if(!testConfig.key||!testConfig.model)return reply({error:"Provider "+testConfig.label+" belum dikonfigurasi. Tidak ada perpindahan otomatis ke provider berbayar."},503);
+   const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
+   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,64);
+   return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.slice(0,180)});
+  }
   if(body.mode==="health")return reply({ok:true,health_ok:true,runtime_enabled:settings.runtime_enabled===true,provider_ready:Boolean(defaultConfig.key&&defaultConfig.model),default_provider:defaultProviderId,provider:defaultConfig.label,model:defaultConfig.model?defaultProviderId+"/"+defaultConfig.model:"",gemini_api_key_present:Boolean(configs.gemini.key),gemini_model:configs.gemini.model||"",primary_provider_env:defaultProviderIdRaw,configured_provider_count:available.configured_providers.length,...available,max_agents_per_run:settings.max_agents_per_run,require_founder_approval:settings.require_founder_approval});
   if(settings.runtime_enabled!==true)return reply({error:"AI Runtime masih nonaktif."},409);
   const requestedProvider=body.provider===undefined?defaultProviderIdRaw:String(body.provider).toLowerCase();
