@@ -49,7 +49,7 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
-async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=900){
+async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=900,timeoutMs=35000){
  const c=a.configuration||{};
  const system=[
   "Identitas: "+a.name+". Jabatan: "+a.role_title+". Misi: "+a.mission+".",
@@ -96,8 +96,17 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
   };
  }
  // Leave wall-clock headroom for the remaining sequential pilot agents on Supabase Free (150s request ceiling).
- const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(35000),body:JSON.stringify(payload)});
+ const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(timeoutMs),body:JSON.stringify(payload)});
  const data=await read(r);if(!r.ok)throw new Error(providerError(data,r.status));
+ if(provider.id==="gemini"){
+  const interactionStatus=typeof data?.status==="string"?data.status.toLowerCase():"";
+  if(interactionStatus && interactionStatus!=="completed"){
+   const detail=typeof data?.error?.message==="string"?data.error.message:"";
+   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". Respons belum lengkap dan tidak disimpan sebagai hasil agen."+(detail?" Detail: "+detail.slice(0,180):""));
+  }
+ }
+ if(provider.id==="claude" && data?.stop_reason==="max_tokens")throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
+ if((provider.id==="openai" || provider.id==="perplexity" || provider.id==="meta" || provider.id==="openrouter") && data?.choices?.[0]?.finish_reason==="length")throw new Error("Provider menghentikan jawaban karena batas token; respons belum lengkap.");
  const answer=extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
  return answer.trim().slice(0,12000);
 }
@@ -177,10 +186,13 @@ Deno.serve(async(req:Request)=>{
   const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
   const context=(prior||[]).reverse(),outputs:Row[]=[],failures:string[]=[];
+  // Give a single-agent task a longer window; keep multi-agent runs inside the Supabase Free request ceiling.
+  const agentTimeoutMs=selected.length===1?90000:selected.length===2?60000:38000;
   for(const a of selected){
    const rows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:a.id,status:"running"}]}),stepId=rows?.[0]?.id;
    try{
-    const answer=await ask(a,prompt,context,provider);
+    const answer=await ask(a,prompt,context,provider,900,agentTimeoutMs);
+    if(prompt.length>500 && answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
     await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:a.name,content:answer}]});
     if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"completed",response_text:answer,completed_at:new Date().toISOString()}});
     outputs.push({agent_id:a.id,agent_name:a.name,response:answer});context.push({sender_type:"agent",sender_name:a.name,content:answer});
