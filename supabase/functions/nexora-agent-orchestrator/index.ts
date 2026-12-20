@@ -95,7 +95,8 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=9
    return "";
   };
  }
- const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(60000),body:JSON.stringify(payload)});
+ // Leave wall-clock headroom for the remaining sequential pilot agents on Supabase Free (150s request ceiling).
+ const r=await fetchWithTransientRetry(endpoint,{method:"POST",headers,signal:AbortSignal.timeout(35000),body:JSON.stringify(payload)});
  const data=await read(r);if(!r.ok)throw new Error(providerError(data,r.status));
  const answer=extract(data);if(typeof answer!=="string"||!answer.trim())throw new Error("Provider "+provider.label+" tidak mengembalikan teks yang dapat dibaca.");
  return answer.trim().slice(0,12000);
