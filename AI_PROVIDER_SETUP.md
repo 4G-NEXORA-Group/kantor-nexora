@@ -24,9 +24,9 @@ Simpan secret berikut di Supabase:
 |---|---|
 | AI_PRIMARY_PROVIDER | gemini |
 | GEMINI_API_KEY | API key dari Google AI Studio |
-| GEMINI_MODEL | gemini-3.8-flash |
+| GEMINI_MODEL | gemini-helium |
 
-Model default di kode adalah gemini-3.8-flash; nama model dapat diganti melalui secret setelah diperiksa pada daftar model akun. Gateway menggunakan Gemini Interactions API, endpoint /v1beta/interactions, dan mengirim store:false agar state interaksi provider tidak disimpan. Riwayat percakapan aplikasi tetap disimpan di Supabase dan dikirim sebagai konteks terbatas.
+Model default di kode adalah gemini-helium, mengikuti contoh REST resmi Google AI Studio yang tersedia saat pembaruan dokumen. Gateway menggunakan Gemini Interactions API, endpoint /v1beta/interactions, header Api-Revision: 2026-05-20, serta store:false agar state interaksi provider tidak disimpan. Riwayat percakapan aplikasi tetap disimpan di Supabase dan dikirim sebagai konteks terbatas.
 
 ## 2. Halaman penyimpanan secrets Supabase
 
