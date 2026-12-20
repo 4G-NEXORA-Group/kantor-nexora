@@ -187,7 +187,7 @@ Deno.serve(async(req:Request)=>{
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
   const context=(prior||[]).reverse(),outputs:Row[]=[],failures:string[]=[];
   // Give a single-agent task a longer window; keep multi-agent runs inside the Supabase Free request ceiling.
-  const agentTimeoutMs=selected.length===1?90000:selected.length===2?60000:38000;
+  const agentTimeoutMs=selected.length===1?120000:selected.length===2?55000:35000;
   for(const a of selected){
    const rows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:a.id,status:"running"}]}),stepId=rows?.[0]?.id;
    try{
