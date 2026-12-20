@@ -96,9 +96,11 @@ Deno.serve(async(req:Request)=>{
  try{
   const ar=await fetch(url+"/auth/v1/user",{headers:{apikey:anon,Authorization:"Bearer "+token}}),user=await read(ar);
   if(!ar.ok||typeof user?.id!=="string")return reply({error:"Sesi tidak valid. Masuk kembali."},401);
-  const profiles=await db<Row[]>(url,service,service,"profiles?id=eq."+encodeURIComponent(user.id)+"&select=id,role,display_name&limit=1"),profile=profiles?.[0];
-  if(!profile||profile.role!=="founder")return reply({error:"Hanya Founder yang dapat menjalankan AI Orchestrator."},403);
   const body=await req.json() as Row;requestMode=typeof body.mode==="string"?body.mode:"";
+  // Read the caller's own profile with its authenticated JWT so the profiles RLS policy applies.
+  // This avoids requiring elevated service-role privileges for a self-profile lookup.
+  const profiles=await db<Row[]>(url,anon,token,"profiles?id=eq."+encodeURIComponent(user.id)+"&select=id,role,display_name&limit=1"),profile=profiles?.[0];
+  if(!profile||profile.role!=="founder")return reply({error:"Hanya Founder yang dapat menjalankan AI Orchestrator."},403);
   const settingsRows=await db<Row[]>(url,service,service,"agent_runtime_settings?id=eq.true&select=runtime_enabled,max_agents_per_run,max_runs_per_hour,require_founder_approval&limit=1"),settings=settingsRows?.[0];
   if(!settings)return reply({error:"Migration 006 belum dijalankan."},409);
   const configs=providerConfigs();
