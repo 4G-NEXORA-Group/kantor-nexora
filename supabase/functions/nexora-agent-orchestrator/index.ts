@@ -60,7 +60,7 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
-async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1200,timeoutMs=40000){
+async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8192,timeoutMs=40000){
  const c=a.configuration||{};
  const system=[
   "Identitas: "+a.name+". Jabatan: "+a.role_title+". Misi: "+a.mission+".",
@@ -132,7 +132,10 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=1
   const interactionStatus=typeof data?.status==="string"?data.status.toLowerCase():"";
   if(interactionStatus&&interactionStatus!=="completed"){
    const detail=typeof data?.error?.message==="string"?data.error.message:Array.isArray(data?.errors)?data.errors.map((item:any)=>String(item?.message||item)).join("; "):"";
-   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.").slice(0,240));
+   const usage=data?.usage||{};
+   const usageSummary=" Token terpakai — input: "+String(usage.total_input_tokens??"tidak tersedia")+", output: "+String(usage.total_output_tokens??"tidak tersedia")+", thought: "+String(usage.total_thought_tokens??"tidak tersedia")+".";
+   const budgetHint=interactionStatus==="incomplete"&&Array.isArray(data?.errors)&&data.errors.length===0?" Kemungkinan batas max_output_tokens tercapai saat model berpikir atau menyusun jawaban.":"";
+   throw new Error("Gemini menyelesaikan permintaan dengan status "+interactionStatus+". "+(detail||"Respons belum lengkap dan tidak disimpan sebagai hasil agen.")+budgetHint+usageSummary);
   }
  }else if(provider.id==="claude" && data?.stop_reason==="max_tokens"){
   throw new Error("Anthropic menghentikan jawaban karena batas token; respons belum lengkap.");
@@ -164,7 +167,7 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
    const stepId=stepRows?.[0]?.id;
    try{
     const remaining=Math.max(10000,wallDeadline-Date.now()-8000);
-    const answer=await ask(agent,prompt,context,provider,1200,Math.min(perAgentTimeoutMs,remaining));
+    const answer=await ask(agent,prompt,context,provider,8192,Math.min(perAgentTimeoutMs,remaining));
     if(prompt.length>500&&answer.length<220)throw new Error("Respons terlalu pendek ("+answer.length+" karakter) untuk instruksi multi-bagian. Tidak disimpan sebagai hasil selesai; jalankan agen ini sendiri dengan instruksi khusus.");
     await db(url,service,service,"chat_messages",{method:"POST",prefer:"return=minimal",body:[{channel_id:room,sender_type:"agent",sender_id:null,sender_name:agent.name,content:answer}]});
     try{
@@ -262,7 +265,7 @@ Deno.serve(async(req:Request)=>{
     if(Array.isArray(modelProbe.supported_methods)&&modelProbe.supported_methods.length>0&&!modelProbe.supported_methods.includes("generateContent"))throw new Error("Model Gemini terdaftar tetapi tidak mencantumkan generateContent pada metode yang didukung. Periksa ketersediaan model/API project.");
    }
    const testAgent={name:"4G Provider Connection Test",role_title:"Provider Diagnostic",mission:"Memverifikasi koneksi provider AI secara singkat.",configuration:{scope:"Uji koneksi satu kali saja.",allowed_tools:"Menghasilkan teks singkat.",restricted_actions:"Tidak melakukan tindakan eksternal atau perubahan data.",approval_rules:"Tidak ada tindakan lanjutan."}};
-   const testResponse=await ask(testAgent,"Balas tepat dengan frasa: KONEKSI BERHASIL.",[],testConfig,128,testProviderId==="gemini"?80000:30000);
+   const testResponse=await ask(testAgent,"Balas tepat hanya dengan frasa: KONEKSI BERHASIL. Jangan menambahkan penjelasan.",[],testConfig,8192,testProviderId==="gemini"?80000:30000);
    if(!testResponse.trim())throw new Error("Provider "+testConfig.label+" merespons tanpa teks. Periksa status dan format output provider.");
    return reply({ok:true,provider:testConfig.label,model:testConfig.model,test_response:testResponse.trim().slice(0,180),model_probe:modelProbe});
   }
