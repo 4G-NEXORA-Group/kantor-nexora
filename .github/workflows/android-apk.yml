@@ -93,8 +93,17 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
-      - name: Install Android SDK 37
-        run: yes | sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Android SDK 37.0
+        run: yes | sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Add Android API 37 compatibility alias
+        run: |
+          SDK_PLATFORMS="$ANDROID_HOME/platforms"
+          test -d "$SDK_PLATFORMS/android-37.0" || { echo "::error::Android SDK Platform 37.0 was not installed."; exit 1; }
+          if [ ! -e "$SDK_PLATFORMS/android-37" ]; then
+            ln -s android-37.0 "$SDK_PLATFORMS/android-37"
+          fi
+          test -f "$SDK_PLATFORMS/android-37/android.jar" || { echo "::error::Android API 37 compatibility alias is invalid."; exit 1; }
 
       - name: Build installable private APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
