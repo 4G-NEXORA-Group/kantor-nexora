@@ -37,38 +37,11 @@ const allAgents: Agent[] = [
   }))
 ];
 const STORAGE_KEY="4g-nexora-agent-governance-v1";
-const providerAssignments:Record<string,{provider_id:string;provider_model:string}>={
-  // Cost-controlled pilot routing: Gemini 3.5 Flash-Lite is the configured free-tier default.
-  // The Central agent prepares coordination plans; the application Orchestrator performs actual routing.
-  central:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  web:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  media:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  sales:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  automation:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
-  systems:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
-  saas:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  cloud:{provider_id:"claude",provider_model:"claude-haiku-5-5"},
-  academy:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
-  property:{provider_id:"perplexity",provider_model:"sonar"},
-  fnb:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
-  ride:{provider_id:"perplexity",provider_model:"sonar"},
-  student:{provider_id:"meta",provider_model:"meta-llama/llama-3.3-70b-instruct:free"},
-  business:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  commerce:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  shared_ceo_assistant:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  shared_operations_manager:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  shared_finance_controller:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
-  shared_qa:{provider_id:"claude",provider_model:"claude-haiku-5-5"},
-  shared_research:{provider_id:"perplexity",provider_model:"sonar"},
-  shared_security:{provider_id:"claude",provider_model:"claude-sonnet-5-5"}
-};
+const providerAssignments:Record<string,{provider_id:string;provider_model:string}>=Object.fromEntries(
+  allAgents.map(agent=>[agent.id,{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"}])
+);
 const providerOptions=[
-  {id:"gemini",label:"Google Gemini"},
-  {id:"openai",label:"OpenAI / GPT"},
-  {id:"claude",label:"Anthropic Claude"},
-  {id:"perplexity",label:"Perplexity"},
-  {id:"meta",label:"Meta Llama (via OpenRouter)"},
-  {id:"openrouter",label:"OpenRouter"}
+  {id:"gemini",label:"Google Gemini · Free Tier"}
 ];
 function defaultConfig(agent:Agent):AgentConfig{
   const routing=providerAssignments[agent.id]??{provider_id:"gemini",provider_model:"gemini-3.8-flash"};
@@ -91,6 +64,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   const [saving,setSaving]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
+  const [activationProgress,setActivationProgress]=useState("");
   const selected=allAgents.find(a=>a.id===selectedId)??allAgents[0];
   const current=configs[selected.id]??defaultConfig(selected);
   const configuredCount=Object.values(configs).filter(c=>c.configuration_status==="prepared").length;
@@ -129,16 +103,21 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
     setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),[field]:value}}));
     setNotice("");
   }
-  async function activatePhaseOne(){
-    if(demoMode||!supabase){setError("Masuk melalui sesi Founder pada aplikasi live untuk mengaktifkan agen.");return;}
-    const phaseOneIds=["central","shared_ceo_assistant","shared_operations_manager"];
-    setSaving(true);setError("");setNotice("");
+  async function activateAllAgents(){
+    if(demoMode||!supabase||!founderId){
+      setError("Masuk menggunakan akun Founder pada aplikasi live untuk mengaktifkan seluruh agen.");
+      return;
+    }
+    setSaving(true);setError("");setNotice("");setActivationProgress("Memeriksa koneksi Gemini Free Tier...");
     let activated=0;
     try{
-      for(const id of phaseOneIds){
-        const agent=allAgents.find(item=>item.id===id);
-        if(!agent)throw new Error("Agen Fase 1 tidak ditemukan: "+id);
-        const base=configs[id]??defaultConfig(agent);
+      const health=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"health"}});
+      const available=Array.isArray(health.data?.configured_providers)?health.data.configured_providers as string[]:[];
+      if(health.error||!available.includes("gemini")){
+        throw new Error("Google Gemini belum terkonfigurasi pada server. Tidak ada agen yang diaktifkan. Periksa AI Orchestrator dan secret Gemini.");
+      }
+      for(const agent of allAgents){
+        const base=configs[agent.id]??defaultConfig(agent);
         const saved:AgentConfig={
           ...base,
           provider_id:"gemini",
@@ -147,17 +126,30 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
           approval_mode:"founder_approval_required",
           runtime_enabled:true
         };
-        const {error:activationError}=await supabase.from("agent_registry").update({configuration:saved,enabled:true}).eq("id",id);
-        if(activationError)throw new Error(agent.name+" belum aktif: "+activationError.message);
+        const {error:activationError}=await supabase
+          .from("agent_registry")
+          .update({configuration:saved,enabled:true})
+          .eq("id",agent.id);
+        if(activationError){
+          throw new Error(agent.name+": "+activationError.message);
+        }
         activated++;
-        setConfigs(prev=>({...prev,[id]:saved}));
+        setConfigs(prev=>({...prev,[agent.id]:saved}));
+        setActivationProgress("Mengaktifkan "+activated+"/"+allAgents.length+" agen · "+agent.name);
       }
-      setNotice("Fase 1 berhasil diaktifkan: 4G Central AI, CEO Assistant AI, dan Operations Manager AI. Ketiganya menggunakan Gemini 3.5 Flash-Lite; semua tindakan eksternal tetap memerlukan Founder approval.");
+      setNotice("Berhasil mengaktifkan seluruh "+activated+" agen. Semua menggunakan Gemini 3.5 Flash-Lite Free Tier. Maksimal 3 agen per proses; tindakan eksternal, pengeluaran, publikasi, dan keputusan sensitif tetap memerlukan persetujuan Founder.");
+      setActivationProgress("");
     }catch(err){
-      const message=err instanceof Error?err.message:"Aktivasi Fase 1 gagal.";
-      if(activated>0)setNotice(activated+" dari 3 agen berhasil diaktifkan. "+message+" Segarkan daftar untuk memeriksa status.");
-      else setError(message+" Pastikan Anda masuk menggunakan akun dengan role Founder.");
-    }finally{setSaving(false);}
+      const message=err instanceof Error?err.message:"Aktivasi seluruh agen gagal.";
+      if(activated>0){
+        setNotice(activated+"/"+allAgents.length+" agen sudah aktif. "+message+" Segarkan daftar untuk melanjutkan pemeriksaan.");
+      }else{
+        setError(message+" Pastikan Anda login dengan role Founder.");
+      }
+      setActivationProgress("");
+    }finally{
+      setSaving(false);
+    }
   }
   async function save(){
     setSaving(true);setError("");setNotice("");
@@ -182,7 +174,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   return <div className="feature-page">
     <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
-    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{["central","shared_ceo_assistant","shared_operations_manager"].every(id=>configs[id]?.runtime_enabled===true)?<span className="phase-one-active">FASE 1 AKTIF</span>:<button type="button" className="phase-one-activate" onClick={()=>void activatePhaseOne()} disabled={saving||loading||demoMode}>{saving?"Mengaktifkan...":"Aktifkan Fase 1 · 3 Agen"}</button>}</div>
+    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{enabledCount===allAgents.length?<span className="phase-one-active">21/21 AGEN AKTIF</span>:<button type="button" className="phase-one-activate" onClick={()=>void activateAllAgents()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Aktifkan Semua Agen · 21"}</button>}</div>
     <div className="governance-layout">
       <section className="panel governance-directory">
         <div className="panel-head"><div><span className="eyebrow">AGENT DIRECTORY</span><h3>Daftar agen</h3></div><span className="feature-count">21</span></div>
@@ -205,6 +197,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
           <div className="governance-policy"><CheckCircle2 size={16}/><span>Mode persetujuan: <b>Founder approval required</b>. Tindakan sensitif tetap memerlukan keputusan Founder.</span></div>
           <div className="feature-actions"><button className="primary" onClick={()=>void save()} disabled={saving||loading}><Save size={15}/>{saving?"Menyimpan...":"Simpan konfigurasi"}</button><span className="feature-footnote">{demoMode?"Tersimpan di browser ini":"Tersimpan ke agent_registry Supabase"}</span></div>
         </>}
+        {activationProgress&&<p className="feature-success">{activationProgress}</p>}
         {error&&<p className="feature-error">{error}</p>}{notice&&<p className="feature-success">{notice}</p>}
       </section>
     </div>
