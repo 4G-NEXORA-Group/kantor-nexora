@@ -366,9 +366,11 @@
   .hq3d-floor-selector button{padding:8px}
 }
 
-/* One-tap activation for the Founder-approved free-tier Phase 1 agent set. */
+
+/* All-agent free-tier activation progress */
 .phase-one-activate{flex:0 0 auto;border:1px solid #438a79;border-radius:8px;background:#153c34;color:#9be5cc;padding:9px 11px;font:700 9px 'DM Sans',sans-serif;cursor:pointer}
 .phase-one-activate:hover{background:#1b4b40}
 .phase-one-activate:disabled{opacity:.5;cursor:not-allowed}
 .phase-one-active{flex:0 0 auto;border:1px solid #438a79;border-radius:8px;padding:8px 10px;color:#9be5cc;font-size:8px;letter-spacing:.5px}
 @media(max-width:760px){.governance-banner{flex-wrap:wrap}.governance-banner>div{min-width:calc(100% - 44px)}.governance-banner strong{margin-left:31px}.phase-one-activate,.phase-one-active{margin-left:auto}}
+
