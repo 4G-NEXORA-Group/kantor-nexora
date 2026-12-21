@@ -118,10 +118,13 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
       }
       for(const agent of allAgents){
         const base=configs[agent.id]??defaultConfig(agent);
+        const privacyGuardrail="Jangan meminta, menyimpan, atau mengirim password, API key, kunci privat, data kesehatan, nomor identitas/rekening, atau data pribadi pelanggan yang dapat mengidentifikasi. Minta Founder menganonimkan data sebelum diproses melalui Gemini Free Tier.";
         const saved:AgentConfig={
           ...base,
           provider_id:"gemini",
           provider_model:"gemini-3.5-flash-lite",
+          restricted_actions:[base.restricted_actions,privacyGuardrail].filter(Boolean).join(" "),
+          operating_notes:[base.operating_notes,privacyGuardrail].filter(Boolean).join(" "),
           configuration_status:"prepared",
           approval_mode:"founder_approval_required",
           runtime_enabled:true
@@ -175,6 +178,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   return <div className="feature-page">
     <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
     <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{enabledCount===allAgents.length?<span className="phase-one-active">21/21 AGEN AKTIF</span>:<button type="button" className="phase-one-activate" onClick={()=>void activateAllAgents()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Aktifkan Semua Agen · 21"}</button>}</div>
+    <div className="phase-one-data-policy"><ShieldCheck size={16}/><span>Perlindungan data Free Tier: jangan masukkan data pribadi pelanggan, rekam medis, nomor identitas/rekening, password, API key, atau dokumen rahasia. Anonimkan dahulu sebelum tugas dikirim ke Gemini.</span></div>
     <div className="governance-layout">
       <section className="panel governance-directory">
         <div className="panel-head"><div><span className="eyebrow">AGENT DIRECTORY</span><h3>Daftar agen</h3></div><span className="feature-count">21</span></div>
