@@ -38,10 +38,12 @@ const allAgents: Agent[] = [
 ];
 const STORAGE_KEY="4g-nexora-agent-governance-v1";
 const providerAssignments:Record<string,{provider_id:string;provider_model:string}>={
-  central:{provider_id:"openrouter",provider_model:"openrouter/free"},
-  web:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
-  media:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
-  sales:{provider_id:"gemini",provider_model:"gemini-3.8-flash"},
+  // Cost-controlled pilot routing: Gemini 3.5 Flash-Lite is the configured free-tier default.
+  // The Central agent prepares coordination plans; the application Orchestrator performs actual routing.
+  central:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
+  web:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
+  media:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
+  sales:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
   automation:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
   systems:{provider_id:"claude",provider_model:"claude-sonnet-5-5"},
   saas:{provider_id:"openai",provider_model:"gpt-6-luna"},
@@ -53,9 +55,9 @@ const providerAssignments:Record<string,{provider_id:string;provider_model:strin
   student:{provider_id:"meta",provider_model:"meta-llama/llama-3.3-70b-instruct:free"},
   business:{provider_id:"openai",provider_model:"gpt-6-luna"},
   commerce:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  shared_ceo_assistant:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  shared_operations_manager:{provider_id:"openai",provider_model:"gpt-6-luna"},
-  shared_finance_controller:{provider_id:"openai",provider_model:"gpt-6-luna"},
+  shared_ceo_assistant:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
+  shared_operations_manager:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
+  shared_finance_controller:{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"},
   shared_qa:{provider_id:"claude",provider_model:"claude-haiku-5-5"},
   shared_research:{provider_id:"perplexity",provider_model:"sonar"},
   shared_security:{provider_id:"claude",provider_model:"claude-sonnet-5-5"}
