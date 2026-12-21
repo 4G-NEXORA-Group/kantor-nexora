@@ -60,6 +60,14 @@ function providerError(data:any,status:number){
  const message=data?.error?.message||data?.message||data?.detail;
  return typeof message==="string"?message.slice(0,350):"AI provider returned HTTP "+status+". Periksa model, akses, dan kuota provider.";
 }
+
+function isProviderQuotaLimitError(message:string):boolean{
+ return /\\bHTTP\\s*429\\b/i.test(message)&&/(quota|rate.?limit|resource.?exhausted|too many requests|exceeded)/i.test(message);
+}
+function providerQuotaGuidance(provider:ProviderId):string{
+ if(provider==="gemini")return "Google Gemini terkena batas kuota/rate limit (HTTP 429). Tidak ada retry atau perpindahan provider otomatis. Periksa proyek dan model pada Google AI Studio Rate Limits sebelum mencoba lagi.";
+ return "Provider "+provider+" terkena batas kuota/rate limit (HTTP 429). Tidak ada retry atau perpindahan provider otomatis. Periksa batas penggunaan provider sebelum mencoba lagi.";
+}
 async function fetchGeminiWithCapacityRetry(endpoint:string,init:RequestInit,model:string,maxAttempts=2):Promise<Response>{
  let last:Response|null=null;
  for(let attempt=0;attempt<maxAttempts;attempt++){
@@ -253,6 +261,7 @@ type AgentRunExecution={
 async function processAgentRun(args:AgentRunExecution):Promise<void>{
  const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,providers,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts}=args;
  const context=[...args.context],outputs:Row[]=[],failures:string[]=[];
+ const quotaBlockedProviders=new Map<ProviderId,string>();
  const wallDeadline=Date.now()+132000;
  const perAgentTimeoutMs=selected.length===1?105000:selected.length===2?57000:39000;
  try{
@@ -261,14 +270,19 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
     failures.push(agent.name+": waktu kerja background hampir habis; agen ini belum dijalankan agar status dapat tersimpan dengan aman.");
     break;
    }
+   const agentConfiguration=agent.configuration||{};
+   const configuredProviderValue:unknown=agentConfiguration.provider_id;
+   const assignedProviderId:ProviderId=validProvider(configuredProviderValue)?configuredProviderValue:defaultProviderId;
+   const baseProvider=providers[assignedProviderId];
+   const assignedModel=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
+   const quotaPauseMessage=quotaBlockedProviders.get(assignedProviderId);
+   if(quotaPauseMessage){
+    failures.push(agent.name+": tidak dipanggil — "+quotaPauseMessage);
+    continue;
+   }
    const stepRows=await db<Row[]>(url,service,service,"agent_run_steps",{method:"POST",prefer:"return=representation",body:[{run_id:runId,agent_id:agent.id,status:"running"}]});
    const stepId=stepRows?.[0]?.id;
    try{
-    const agentConfiguration=agent.configuration||{};
-    const configuredProviderValue:unknown=agentConfiguration.provider_id;
-    const assignedProviderId:ProviderId=validProvider(configuredProviderValue)?configuredProviderValue:defaultProviderId;
-    const baseProvider=providers[assignedProviderId];
-    const assignedModel=String(agentConfiguration.provider_model||baseProvider.model||"").trim();
     const agentProvider={...baseProvider,model:assignedModel};
     const remaining=Math.max(10000,wallDeadline-Date.now()-8000);
     const answer=await ask(agent,prompt,context,agentProvider,4096,Math.min(perAgentTimeoutMs,remaining));
@@ -289,8 +303,14 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
     context.push({sender_type:"agent",sender_name:agent.name,content:answer});
    }catch(error){
     const message=error instanceof Error?error.message:"Agent failed.";
-    failures.push(agent.name+": "+message.slice(0,250));
-    if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:message.slice(0,350),completed_at:new Date().toISOString()}});
+    const quotaHit=isProviderQuotaLimitError(message);
+    const savedMessage=quotaHit?providerQuotaGuidance(assignedProviderId):message;
+    if(quotaHit){
+     quotaBlockedProviders.set(assignedProviderId,savedMessage);
+     console.warn("provider-quota-circuit-open",JSON.stringify({provider:assignedProviderId,model:assignedModel,agent_id:agent.id,run_id:runId}));
+    }
+    failures.push(agent.name+": "+savedMessage.slice(0,320));
+    if(stepId)await db(url,service,service,"agent_run_steps?id=eq."+encodeURIComponent(stepId),{method:"PATCH",prefer:"return=minimal",body:{status:"failed",error_message:(quotaHit?savedMessage+" Rincian: "+message.slice(0,180):message).slice(0,350),completed_at:new Date().toISOString()}});
    }
   }
   const done=outputs.length>0,finalStatus=done?"completed":"failed";
