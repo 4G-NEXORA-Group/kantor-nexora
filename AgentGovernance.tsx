@@ -104,7 +104,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
     setNotice("");
   }
   async function activateAllAgents(){
-    if(demoMode||!supabase||!founderId){
+    if(demoMode||!supabase){
       setError("Masuk menggunakan akun Founder pada aplikasi live untuk mengaktifkan seluruh agen.");
       return;
     }
