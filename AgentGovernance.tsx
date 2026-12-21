@@ -129,6 +129,36 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
     setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),[field]:value}}));
     setNotice("");
   }
+  async function activatePhaseOne(){
+    if(demoMode||!supabase){setError("Masuk melalui sesi Founder pada aplikasi live untuk mengaktifkan agen.");return;}
+    const phaseOneIds=["central","shared_ceo_assistant","shared_operations_manager"];
+    setSaving(true);setError("");setNotice("");
+    let activated=0;
+    try{
+      for(const id of phaseOneIds){
+        const agent=allAgents.find(item=>item.id===id);
+        if(!agent)throw new Error("Agen Fase 1 tidak ditemukan: "+id);
+        const base=configs[id]??defaultConfig(agent);
+        const saved:AgentConfig={
+          ...base,
+          provider_id:"gemini",
+          provider_model:"gemini-3.5-flash-lite",
+          configuration_status:"prepared",
+          approval_mode:"founder_approval_required",
+          runtime_enabled:true
+        };
+        const {error:activationError}=await supabase.from("agent_registry").update({configuration:saved,enabled:true}).eq("id",id);
+        if(activationError)throw new Error(agent.name+" belum aktif: "+activationError.message);
+        activated++;
+        setConfigs(prev=>({...prev,[id]:saved}));
+      }
+      setNotice("Fase 1 berhasil diaktifkan: 4G Central AI, CEO Assistant AI, dan Operations Manager AI. Ketiganya menggunakan Gemini 3.5 Flash-Lite; semua tindakan eksternal tetap memerlukan Founder approval.");
+    }catch(err){
+      const message=err instanceof Error?err.message:"Aktivasi Fase 1 gagal.";
+      if(activated>0)setNotice(activated+" dari 3 agen berhasil diaktifkan. "+message+" Segarkan daftar untuk memeriksa status.");
+      else setError(message+" Pastikan Anda masuk menggunakan akun dengan role Founder.");
+    }finally{setSaving(false);}
+  }
   async function save(){
     setSaving(true);setError("");setNotice("");
     const agentEnabled=current.runtime_enabled===true;
@@ -152,7 +182,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   return <div className="feature-page">
     <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
-    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong></div>
+    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{["central","shared_ceo_assistant","shared_operations_manager"].every(id=>configs[id]?.runtime_enabled===true)?<span className="phase-one-active">FASE 1 AKTIF</span>:<button type="button" className="phase-one-activate" onClick={()=>void activatePhaseOne()} disabled={saving||loading||demoMode}>{saving?"Mengaktifkan...":"Aktifkan Fase 1 · 3 Agen"}</button>}</div>
     <div className="governance-layout">
       <section className="panel governance-directory">
         <div className="panel-head"><div><span className="eyebrow">AGENT DIRECTORY</span><h3>Daftar agen</h3></div><span className="feature-count">21</span></div>
