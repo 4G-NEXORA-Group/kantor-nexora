@@ -86,7 +86,8 @@ export default function AgentOrchestrator({demoMode,founderId,founderName}:{demo
   const models=(health.data?.provider_models??{}) as Record<string,string>;
   const preferred=typeof health.data?.default_provider==="string"?health.data.default_provider:"gemini";
   const preferredAgentModel=(registry.data??[]).map((a:any)=>a.configuration?.provider_id===preferred?a.configuration?.provider_model:"").find((m:any)=>typeof m==="string"&&m.trim());
-  const effectiveTestModel=models[preferred]||(typeof preferredAgentModel==="string"?preferredAgentModel:"");
+  // Test the model assigned to an enabled agent first; use the secret default only as fallback.
+  const effectiveTestModel=(typeof preferredAgentModel==="string"?preferredAgentModel:"")||models[preferred]||"";
   setProviderDiagnostic(typeof healthMessage==="string"?healthMessage:"");
   setConfiguredProviders(available);setProviderModels(models);setDefaultProvider(preferred);setProvider(preferred);setProviderReady(available.includes(preferred)&&Boolean(effectiveTestModel));setProviderModel(effectiveTestModel);
   if(healthMessage)setError("Pemeriksaan provider gagal: "+String(healthMessage));
