@@ -220,7 +220,7 @@ Status koneksi:
 
 Status: CRM privat, website intake, Sales Inbox Founder, dan otomasi 4G Sales AI sudah diterapkan.
 
-- Edge Function nexora-public-intake aktif pada Supabase, deployment v2. JWT verification dinonaktifkan hanya pada endpoint intake publik; nexora-agent-orchestrator tetap mewajibkan JWT.
+- Edge Function nexora-public-intake aktif pada Supabase, deployment v6. JWT verification dinonaktifkan hanya pada endpoint intake publik; nexora-agent-orchestrator tetap mewajibkan JWT.
 - Website global mengirim formulir kontak ke endpoint intake. Origin yang diizinkan saat ini hanya https://4g-nexora-group.github.io.
 - Database memiliki crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. RLS aktif dan role anon tidak dapat membaca tabel CRM.
 - Data kontak terpisah dari ringkasan kebutuhan tersamarkan. Ringkasan tersamarkan menjadi satu-satunya konten permintaan yang otomatis disiapkan untuk AI.
