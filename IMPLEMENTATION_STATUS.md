@@ -218,18 +218,19 @@ Status koneksi:
 
 ## 8. Website Global — CRM intake dan Sales Inbox (24 Desember 2026)
 
-Status: lapisan backend dan antarmuka awal sudah diterapkan.
+Status: CRM privat, website intake, Sales Inbox Founder, dan otomasi 4G Sales AI sudah diterapkan.
 
 - Edge Function nexora-public-intake aktif pada Supabase, deployment v2. JWT verification dinonaktifkan hanya pada endpoint intake publik; nexora-agent-orchestrator tetap mewajibkan JWT.
 - Website global mengirim formulir kontak ke endpoint intake. Origin yang diizinkan saat ini hanya https://4g-nexora-group.github.io.
 - Database memiliki crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. RLS aktif dan role anon tidak dapat membaca tabel CRM.
 - Data kontak terpisah dari ringkasan kebutuhan tersamarkan. Ringkasan tersamarkan menjadi satu-satunya konten permintaan yang otomatis disiapkan untuk AI.
 - Sales Inbox tersedia khusus role Founder pada Virtual HQ. Permintaan baru memicu notifikasi internal; Founder dapat mengubah status, prioritas, dan catatan tindak lanjut.
-- Analisis 4G Sales AI bersifat manual: Founder meninjau/mengedit prompt dan menjalankan satu agen sales. Tidak ada pengiriman pesan eksternal, penawaran final, transaksi, pembayaran, atau publikasi otomatis.
+- Formulir baru memicu satu analisis 4G Sales AI secara otomatis saat toggle Founder aktif. Founder juga tetap dapat menjalankan analisis ulang secara manual dari detail pelanggan. Tidak ada pesan eksternal, penawaran final, transaksi, pembayaran, atau publikasi otomatis.
 - Proteksi dasar aktif: validasi, consent, honeypot, batas payload 12 KB, idempotency berdasarkan UUID, dan rate limit 5 request per jaringan per 30 menit dengan HMAC hash alamat.
-- Build Check serta deployment GitHub Pages berhasil pada commit 9faae5cb2398e0c43879f487c7649fcc0f914a89; npm build dan Deno check dua Edge Function lulus.
+- Build Check dan deployment GitHub Pages terakhir berhasil pada commit 7bc083a47ef0d9b5e7253cef8724bbe9a2961921; npm build dan Deno check dua Edge Function lulus.
+- Edge Function aktif: orchestrator v33 (JWT verification ON) dan public intake v5 (JWT verification OFF, validasi origin + payload di fungsi).
 - Belum aktif: Turnstile CAPTCHA, email/WhatsApp Business outbound, payment gateway, dan client portal.
-- Submit form end-to-end dari browser publik belum diuji. Tidak ada record pelanggan contoh yang ditanam di database produksi.
+- Submit form end-to-end dari browser publik dan respons AI pertama belum diuji. Ada satu inquiry pra-otomasi yang telah ada di CRM; tidak diubah atau dihitung sebagai hasil uji.
 
 Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 
@@ -238,18 +239,18 @@ Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - Migration `20261224103000_crm_sales_ai_event_automation` applied successfully.
 - CRM now records AI status, run ID, attempts, error message, request time, and completion time.
 - Founder-only `agent_automation_settings` controls whether 4G Sales AI runs when a new customer inquiry arrives. Current state: enabled; maximum five automatic analyses per hour.
-- `nexora-public-intake` v4 saves the customer inquiry, then dispatches only the inquiry ID to the server-side Orchestrator. The Orchestrator reads only redacted fields; customer contacts and raw message are never included in the model request.
-- `nexora-agent-orchestrator` v32 accepts this internal path only when the bearer token equals the server-only Supabase service-role JWT. JWT verification remains enabled. Normal Founder requests still require a valid Founder session.
+- `nexora-public-intake` v5 saves the customer inquiry, then dispatches only the inquiry ID to the server-side Orchestrator. The Orchestrator reads only redacted fields; customer contacts and raw message are never included in the model request.
+- `nexora-agent-orchestrator` v33 accepts this internal path only when the bearer token equals the server-only Supabase service-role JWT. JWT verification remains enabled. Normal Founder requests still require a valid Founder session.
 - Automatic processing is limited to the single enabled `sales` agent in the `commercial` channel. Max one attempt per inquiry (two total maximum guard), with hourly rate limit 5. The existing general runtime maximum remains 3 agents/run and Founder approval remains true.
 - Result status is written to CRM and creates a Founder notification; the AI only drafts internal analysis. It does not email or WhatsApp customers, send a quote, publish, or transact.
 - Database checks: automation table RLS active; anon cannot read automation settings, CRM inquiries, or CRM contacts; Founder authenticated access remains governed by RLS. There is one pre-existing CRM inquiry; this implementation did not modify it or create demo inquiry data.
-- React/Vite build and Deno type-check succeeded at commit `23e2094f1608ab08782401eb83351d432a19c5bd`; GitHub Pages deployment succeeded; the two Edge Functions were deployed successfully.
-- A real public form submission and resulting AI run have not yet been confirmed. The build validates the code, but this is not a complete live end-to-end test.
+- React/Vite build and Deno type-check succeeded at commit `7bc083a47ef0d9b5e7253cef8724bbe9a2961921`; GitHub Pages deployment succeeded; Edge Functions v33 and v5 are active.
+- A real public form submission and resulting AI run have not yet been confirmed. The first live run must be verified after a Founder-approved test submission. The build validates the code, but this is not a complete live end-to-end test.
 - Remaining: Turnstile CAPTCHA, Gmail/WhatsApp outbound, Client Portal, and a production end-to-end test from a Founder-approved test submission.
 
 ## 17. WhatsApp group integration — official API limitations
 
-- The provided invite URL points to a pre-existing user-created WhatsApp group. It cannot be adopted by the WhatsApp Business Groups API.
+- The provided invite URL points to a pre-existing user-created WhatsApp group. Meta documents the Groups API as creating API-managed groups and distributing invitation links; it does not provide a documented method to make an API bot join an arbitrary existing personal-app group.
 - Meta's Groups API requires an Official Business Account and a WhatsApp Cloud API business number; groups are created through the API and invite links are sent to participants. See [Meta Groups API setup](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
 - No WhatsApp Business number, OBA status, Meta app, access token, or webhook has been connected. No unofficial QR/session automation has been installed.
 - Supported future route: official 1:1 WhatsApp Cloud API conversation, or an API-created group if the business meets Meta eligibility. Existing personal group integration remains blocked.
