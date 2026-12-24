@@ -1,6 +1,6 @@
 # 4G NEXORA — Rencana Integrasi Website Global dengan Virtual HQ
 
-Status: rancangan arsitektur, belum diaktifkan.
+Status: tahap awal aktif pada 24 Desember 2026 — CRM privat, Edge Function intake publik, dan Sales Inbox Founder telah diterapkan. Integrasi tombol AI manual tersedia; pengiriman keluar dan CAPTCHA lanjutan belum diaktifkan.
 Tujuan: menghubungkan website perusahaan global (dibangun terpisah, rencananya dari Emergent AI) dengan kantor AI internal tanpa membuka database atau kendali agen kepada pengunjung publik.
 
 ## Prinsip utama
@@ -56,7 +56,7 @@ Pelanggan
 
 Nama: `POST /functions/v1/nexora-public-intake`
 
-Endpoint ini belum dibuat. Saat nanti diaktifkan, endpoint menjadi satu-satunya pintu masuk dari website publik ke sistem internal.
+Endpoint sudah aktif pada Supabase: POST https://lkeerywtxyeobdpaymuu.supabase.co/functions/v1/nexora-public-intake. Verifikasi JWT dimatikan hanya untuk fungsi intake publik ini; fungsi AI orchestrator tetap mewajibkan JWT. Origin dibatasi ke https://4g-nexora-group.github.io.
 
 Contoh payload yang disepakati sebagai rancangan awal:
 
@@ -88,8 +88,8 @@ Contoh respons publik (tidak membuka data internal):
 ```
 
 Ketentuan payload:
-- Validasi tipe permintaan, panjang teks, format email/telepon, consent, dan CAPTCHA di server.
-- Terapkan rate limit, idempotency, honeypot, dan audit untuk mencegah spam serta duplikasi.
+- Validasi tipe permintaan, panjang teks, format email/telepon, consent, dan honeypot di server. Turnstile CAPTCHA belum dikonfigurasi.
+- Rate limit aktif: maksimal 5 permintaan per alamat jaringan dalam 30 menit (alamat disimpan sebagai HMAC hash); UUID request menjadi idempotency key; honeypot dan audit juga aktif.
 - CORS hanya mengizinkan domain website global yang sudah final; CORS bukan pengganti autentikasi atau CAPTCHA.
 - Jawaban publik hanya berisi nomor penerimaan dan status umum. Jangan mengembalikan nama agen, prompt, konfigurasi, error internal, isi catatan Founder, atau data pelanggan lain.
 - Jangan menerima unggahan dokumen sensitif pada tahap awal. Tambahkan upload terproteksi setelah kebutuhan dan kebijakan retensi ditetapkan.
