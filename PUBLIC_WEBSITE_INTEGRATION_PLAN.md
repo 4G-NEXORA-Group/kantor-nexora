@@ -1,6 +1,6 @@
 # 4G NEXORA — Rencana Integrasi Website Global dengan Virtual HQ
 
-Status: tahap awal aktif pada 24 Desember 2026 — CRM privat, Edge Function intake publik, dan Sales Inbox Founder telah diterapkan. Integrasi tombol AI manual tersedia; pengiriman keluar dan CAPTCHA lanjutan belum diaktifkan.
+Status 24 Desember 2026: CRM privat, website intake, Founder Sales Inbox, dan pemicu event-driven 4G Sales AI sudah diterapkan. Setiap permintaan baru dapat memulai satu analisis internal otomatis apabila pengaturan Founder aktif; tidak ada komunikasi keluar otomatis.
 Tujuan: menghubungkan website perusahaan global (dibangun terpisah, rencananya dari Emergent AI) dengan kantor AI internal tanpa membuka database atau kendali agen kepada pengunjung publik.
 
 ## Prinsip utama
@@ -96,7 +96,7 @@ Ketentuan payload:
 
 ## Penyimpanan CRM dan privasi
 
-Tabel masa depan: `crm_inquiries` (belum dibuat).
+Tabel CRM produksi: `crm_inquiries` dan `crm_inquiry_contacts` sudah dibuat dengan RLS. Metadata analisis otomatis disimpan di `crm_inquiries`; pengaturan ON/OFF ada di `agent_automation_settings`.
 
 Data kontak seperti nama, email, dan telepon disimpan terpisah dari konteks AI. Akses baca di Virtual HQ hanya untuk Founder sampai peran pengguna dan mandat divisi disetujui lebih lanjut. Website publik tidak mendapatkan hak SELECT atau UPDATE pada tabel ini.
 
@@ -119,49 +119,27 @@ Sebelum pesan dikirim ke model AI:
 
 Agen lain hanya dilibatkan saat jenis permintaan memang sesuai mandat mereka; jangan mengirim semua permintaan pelanggan ke seluruh agen.
 
-## Alur operasional
+## Alur operasional saat ini
 
-1. Pelanggan mengirim formulir di website global.
-2. Edge Function memvalidasi, mencegah spam, lalu menyimpan permintaan ke CRM privat.
-3. Founder melihat permintaan baru pada Sales Inbox di Virtual HQ.
-4. Founder menentukan apakah permintaan layak dianalisis AI.
-5. Sistem membuat konteks yang sudah dianonimkan dan mengirim tugas hanya kepada agen terkait.
-6. Agen membuat klasifikasi, pertanyaan klarifikasi, rekomendasi, atau draft penawaran.
-7. Founder meninjau draft di Approval Center.
-8. Setelah disetujui, pesan dikirim melalui kanal yang dipilih dan diintegrasikan secara eksplisit.
-9. Status komunikasi dan audit dicatat untuk ditinjau.
+1. Pelanggan mengirim formulir pada website global.
+2. `nexora-public-intake` memvalidasi consent, payload, origin, honeypot, rate limit, dan idempotency; lalu menyimpan kontak asli di tabel privat terpisah dari ringkasan yang disamarkan.
+3. Saat pengaturan Founder `auto_sales_on_new_inquiry` aktif, intake menandai inquiry sebagai antrean dan memanggil Orchestrator melalui server-to-server menggunakan service-role JWT yang hanya berada di Edge Function.
+4. Orchestrator memverifikasi jalur internal tersebut, membaca hanya `message_redacted` dan field kebutuhan yang diperlukan, mengunci status agar satu inquiry tidak diproses dua kali, lalu menjalankan satu agen `sales`.
+5. Hasil 4G Sales AI masuk ke kanal Commercial & Sales dan status CRM diperbarui menjadi selesai/gagal. Founder menerima notifikasi internal.
+6. Founder meninjau hasil, kontak pelanggan, serta prioritas di Sales Inbox. Founder tetap memutuskan komunikasi dan penawaran.
+7. Email/WhatsApp eksternal, harga final, pembayaran, dan publikasi tidak dilakukan oleh otomatisasi ini.
 
-## Tahapan implementasi ketika kode Emergent dikirim
+## Status implementasi dan pekerjaan tertunda
 
-**Tahap A — Audit kode website global**
-- Inventaris halaman, formulir kontak, katalog layanan, login/akun, database, environment variables, build system, dan deployment.
-- Identifikasi apakah Emergent membuat backend sendiri atau memakai Supabase.
-- Jangan menimpa database maupun mengubah autentikasi tanpa memetakan sistem yang sudah ada.
-
-**Tahap B — Kontrak data**
-- Cocokkan formulir yang benar-benar ada dengan skema `crm_inquiries`.
-- Tetapkan kategori permintaan, consent, validasi, status, retensi, dan aturan data pelanggan.
-- Tentukan domain final serta origin yang boleh mengakses intake endpoint.
-
-**Tahap C — Intake aman**
-- Buat Edge Function publik yang hanya menerima permintaan pelanggan.
-- Buat tabel CRM privat dengan RLS ketat; tidak ada akses langsung dari anon/public.
-- Uji validasi, CAPTCHA, rate limit, deduplikasi, dan audit.
-
-**Tahap D — Sales Inbox di Virtual HQ**
-- Tampilkan daftar permintaan, detail terbatas, status, dan tombol buat tugas analisis.
-- Pisahkan data kontak dari teks yang dikirim ke model AI.
-- Tambahkan pemetaan agen dan antrean tugas dengan batas maksimal 1–3 agen.
-
-**Tahap E — Approval dan komunikasi**
-- Simpan draft jawaban dan proposal.
-- Tambahkan integrasi email/WhatsApp hanya setelah kanal dan provider dipilih Founder.
-- Tidak ada pengiriman otomatis, publikasi, transaksi, atau perubahan pesanan tanpa persetujuan.
-
-**Tahap F — Uji end-to-end dan rilis**
-- Uji dari form publik sampai CRM, Sales Inbox, agen, draft, approval, dan kanal balasan.
-- Uji akses tanpa login, role non-Founder, spam, duplikasi, dan kebocoran data.
-- Rilis koneksi setelah Founder menyetujui hasil uji.
+- [x] Supabase CRM privat dibuat: `crm_inquiries`, `crm_inquiry_contacts`, `crm_intake_rate_limits`.
+- [x] Kolom status AI dibuat: `not_started / queued / processing / completed / failed / skipped`, run ID, jumlah percobaan, dan pesan kesalahan.
+- [x] Pengaturan Founder `agent_automation_settings` aktif dengan ON/OFF otomasi dan batas 5 analisis otomatis per jam.
+- [x] Formulir publik memicu satu tugas 4G Sales AI secara event-driven; hanya ringkasan data yang disamarkan masuk ke konteks model.
+- [x] Edge Function Orchestrator versi 32 aktif dengan JWT verification tetap aktif; endpoint intake versi 4 aktif dengan verifikasi Origin dan validasi sendiri.
+- [x] Build React/Vite dan Deno type-check berhasil; deployment GitHub Pages berhasil.
+- [ ] Uji submit form dari browser publik dan konfirmasi satu hasil AI nyata belum dilakukan. Tidak ada data pelanggan uji dibuat.
+- [ ] Turnstile CAPTCHA belum dikonfigurasi.
+- [ ] Integrasi Gmail/WhatsApp Business outbound dan Client Portal belum terhubung.
 
 ## Yang belum boleh diaktifkan
 
@@ -181,3 +159,13 @@ Saat website Emergent sudah siap, berikan:
 4. Penjelasan apakah website global memakai database/auth sendiri atau ingin memakai Supabase proyek HQ.
 
 Jangan kirim API key, password, service-role key, maupun file rahasia ke chat atau repository. Rahasia akan dimasukkan langsung ke Supabase Edge Function Secrets saat diperlukan.
+
+## WhatsApp: batas API resmi dan keputusan implementasi
+
+Tautan undangan grup WhatsApp yang dibuat dari aplikasi pribadi tidak cukup untuk membuat bot bergabung atau membaca percakapan. Meta Groups API mensyaratkan nomor WhatsApp Cloud API dan Official Business Account (OBA), serta grup dibuat melalui Groups API dan anggota bergabung memakai invite link. Itu bukan jalur untuk memasukkan bot ke grup aplikasi yang sudah ada.
+
+Dokumentasi Meta:
+- [Groups API — Get started](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started)
+- [WhatsApp Business Platform overview](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+
+Opsi resmi ke depan adalah chat 1:1 dengan nomor WhatsApp Business Cloud API, atau grup baru yang dibuat via Groups API apabila akun 4G NEXORA memenuhi syarat OBA. Tidak menggunakan automasi WhatsApp Web/QR pihak ketiga yang berisiko mencuri sesi atau membuat akun diblokir. Belum ada token Meta/nomor WhatsApp Business yang diberikan atau disambungkan, jadi komunikasi WhatsApp belum aktif.
