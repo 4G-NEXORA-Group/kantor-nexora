@@ -2,7 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://4g-nexora-group.github.io"]);
 const MAX_BODY_BYTES = 12_000;
-const WINDOW_LIMIT = 5;
 
 function env(name: string): string {
   return Deno.env.get(name)?.trim() ?? "";
@@ -31,7 +30,7 @@ function text(value: unknown, max: number): string {
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return value.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
 }
 
 function redactMessage(message: string, name: string, company: string, email: string, phone: string): string {
@@ -42,9 +41,9 @@ function redactMessage(message: string, name: string, company: string, email: st
     }
   }
   result = result
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email disamarkan]")
-    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, "[nomor disamarkan]")
-    .replace(/\\b(password|kata sandi|api[_ -]?key|token|secret|nomor rekening)\\b\\s*[:=]?\\s*\\S+/gi, "$1: [informasi disamarkan]");
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email disamarkan]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[nomor disamarkan]")
+    .replace(/\b(password|kata sandi|api[_ -]?key|token|secret|nomor rekening)\b\s*[:=]?\s*\S+/gi, "$1: [informasi disamarkan]");
   return result.trim().length >= 10 ? result.trim() : "Ringkasan kebutuhan disamarkan karena memuat data kontak.";
 }
 
@@ -117,7 +116,7 @@ Deno.serve(async (request: Request) => {
     const sourcePath = text(payload.source_path, 200) || "/";
     const requestType = text(payload.request_type, 40) || "service_inquiry";
 
-    if (payload.website && text(payload.website, 200)) {
+    if (text(payload.website, 200)) {
       return jsonResponse({ ok: true, request_id: requestId, status: "received" }, 202, origin);
     }
     if (payload.privacy_consent !== true) return jsonResponse({ ok: false, error: "consent_required" }, 400, origin);
@@ -127,10 +126,10 @@ Deno.serve(async (request: Request) => {
     if (requestType !== "service_inquiry" && requestType !== "general_question") {
       return jsonResponse({ ok: false, error: "invalid_request_type" }, 400, origin);
     }
-    if (contactEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(contactEmail)) {
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
       return jsonResponse({ ok: false, error: "invalid_email" }, 400, origin);
     }
-    const phoneDigits = contactPhone.replace(/\\D/g, "");
+    const phoneDigits = contactPhone.replace(/\D/g, "");
     if (contactPhone && (phoneDigits.length < 8 || phoneDigits.length > 16)) {
       return jsonResponse({ ok: false, error: "invalid_phone" }, 400, origin);
     }
