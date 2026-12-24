@@ -493,7 +493,7 @@ Deno.serve(async(req:Request)=>{
   if(internalCall){
    const systemMessage=await db<Row[]>(url,service,service,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"system",sender_id:null,sender_name:"CRM Automation",content:"Permintaan pelanggan baru diterima. 4G Sales AI sedang menyiapkan analisis internal dari ringkasan yang disamarkan. Tidak ada pesan eksternal yang dikirim."}]});
    if(!systemMessage?.[0]?.id)throw new Error("Pesan status antrean CRM tidak berhasil disimpan.");
-   await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_run_id:runId}});
+   await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId!),{method:"PATCH",prefer:"return=minimal",body:{ai_run_id:runId}});
   }else{
    const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
