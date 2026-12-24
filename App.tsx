@@ -154,11 +154,11 @@ export default function App(){
  useEffect(()=>{
   if(!supabase||!founderAuthenticated||!session?.user)return;
   let active=true;const founderId=session.user.id;void refreshUnreadNotifications();
-  function browserAlert(title:string,body:string,room:string,tag:string){
+  function browserAlert(title:string,body:string,room:string,tag:string,targetTab:string='chat'){
    if(!alertsEnabled||!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
    try{
     const n=new Notification(title,{body,tag,icon:new URL(import.meta.env.BASE_URL+'brand/4g-nexora-logo.jpg',window.location.origin).toString()});
-    n.onclick=()=>{window.focus();setTab('chat');setChatRoomId(room);n.close()};
+    n.onclick=()=>{window.focus();setTab(targetTab);if(targetTab==='chat')setChatRoomId(room);n.close()};
    }catch{/* Browser notifications are optional. */}
   }
   const channel=supabase.channel('founder-live-alerts-'+founderId)
@@ -170,7 +170,7 @@ export default function App(){
    .on('postgres_changes',{event:'INSERT',schema:'public',table:'founder_notifications',filter:'recipient_id=eq.'+founderId},payload=>{
     const note=payload.new as {id:string;notification_type:string;title:string;body:string;channel_id:string|null};
     if(!active)return;setUnreadNotifications(value=>value+1);
-    if(note.notification_type!=='agent_chat_message'){playAlert();browserAlert(note.title,note.body,note.channel_id||'hq','founder-note-'+note.id)}
+    if(note.notification_type!=='agent_chat_message'){playAlert();browserAlert(note.title,note.body,note.channel_id||'hq','founder-note-'+note.id,note.notification_type==='crm_inquiry_received'?'sales-inbox':'chat')}
    })
    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'founder_notifications',filter:'recipient_id=eq.'+founderId},()=>{if(active)void refreshUnreadNotifications()})
    .subscribe();
