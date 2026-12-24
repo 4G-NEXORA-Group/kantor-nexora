@@ -405,6 +405,14 @@ Deno.serve(async(req:Request)=>{
    const profiles=await db<Row[]>(url,anon,token,"profiles?id=eq."+encodeURIComponent(user.id)+"&select=id,role,display_name&limit=1");
    profile=profiles?.[0];
    if(!profile||profile.role!=="founder")return reply({error:"Hanya Founder yang dapat menjalankan AI Orchestrator."},403);
+   if(typeof body.crm_inquiry_id==="string"&&body.crm_inquiry_id.trim()){
+    const manualInquiryId=body.crm_inquiry_id.trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(manualInquiryId))return reply({error:"ID inquiry CRM untuk analisis manual tidak valid."},400);
+    const crmRows=await db<Row[]>(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(manualInquiryId)+"&select=id,ai_attempts&limit=1");
+    if(!crmRows?.length)return reply({error:"Inquiry CRM untuk analisis manual tidak ditemukan."},404);
+    inquiryId=manualInquiryId;
+    await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(manualInquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_analysis_status:"processing",ai_attempts:Number(crmRows[0].ai_attempts||0)+1,ai_requested_at:new Date().toISOString(),ai_error:""}});
+   }
   }
   const settingsKey=internalCall?service:anon,settingsBearer=internalCall?service:token;
   const settingsRows=await db<Row[]>(url,settingsKey,settingsBearer,"agent_runtime_settings?id=eq.true&select=runtime_enabled,max_agents_per_run,max_runs_per_hour,require_founder_approval&limit=1"),settings=settingsRows?.[0];
