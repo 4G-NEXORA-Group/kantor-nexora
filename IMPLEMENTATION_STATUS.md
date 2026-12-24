@@ -239,12 +239,12 @@ Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - Migration `20261224103000_crm_sales_ai_event_automation` applied successfully.
 - CRM now records AI status, run ID, attempts, error message, request time, and completion time.
 - Founder-only `agent_automation_settings` controls whether 4G Sales AI runs when a new customer inquiry arrives. Current state: enabled; maximum five automatic analyses per hour.
-- `nexora-public-intake` v5 saves the customer inquiry, then dispatches only the inquiry ID to the server-side Orchestrator. The Orchestrator reads only redacted fields; customer contacts and raw message are never included in the model request.
+- `nexora-public-intake` v6 saves the customer inquiry, then dispatches only the inquiry ID to the server-side Orchestrator. The Orchestrator reads only redacted fields (including contact name/company, email, phone, Indonesian ID/tax-number patterns, address fields, and account/secret strings where detected); customer contacts and raw message are never included in the model request.
 - `nexora-agent-orchestrator` v33 accepts this internal path only when the bearer token equals the server-only Supabase service-role JWT. JWT verification remains enabled. Normal Founder requests still require a valid Founder session.
 - Automatic processing is limited to the single enabled `sales` agent in the `commercial` channel. Max one attempt per inquiry (two total maximum guard), with hourly rate limit 5. The existing general runtime maximum remains 3 agents/run and Founder approval remains true.
 - Result status is written to CRM and creates a Founder notification; the AI only drafts internal analysis. It does not email or WhatsApp customers, send a quote, publish, or transact.
 - Database checks: automation table RLS active; anon cannot read automation settings, CRM inquiries, or CRM contacts; Founder authenticated access remains governed by RLS. There is one pre-existing CRM inquiry; this implementation did not modify it or create demo inquiry data.
-- React/Vite build and Deno type-check succeeded at commit `7bc083a47ef0d9b5e7253cef8724bbe9a2961921`; GitHub Pages deployment succeeded; Edge Functions v33 and v5 are active.
+- React/Vite build and Deno type-check succeeded at commit `899a3f88b4d24dd19a7e949c736ce1331af09ce1`; GitHub Pages deployment is triggered for that commit; Edge Functions v33 and v6 are active.
 - A real public form submission and resulting AI run have not yet been confirmed. The first live run must be verified after a Founder-approved test submission. The build validates the code, but this is not a complete live end-to-end test.
 - Remaining: Turnstile CAPTCHA, Gmail/WhatsApp outbound, Client Portal, and a production end-to-end test from a Founder-approved test submission.
 
@@ -254,3 +254,10 @@ Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - Meta's Groups API requires an Official Business Account and a WhatsApp Cloud API business number; groups are created through the API and invite links are sent to participants. See [Meta Groups API setup](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
 - No WhatsApp Business number, OBA status, Meta app, access token, or webhook has been connected. No unofficial QR/session automation has been installed.
 - Supported future route: official 1:1 WhatsApp Cloud API conversation, or an API-created group if the business meets Meta eligibility. Existing personal group integration remains blocked.
+
+
+## 18. Additional privacy redaction — 24 Desember 2026
+
+- Public intake v6 now also masks labelled NIK/KTP/NPWP/identity numbers, exact 16-digit number patterns, address fields labelled alamat/address/domisili, and bank-account/password/API-secret patterns before the redacted CRM summary is made available to Sales AI.
+- Deno type-check passed on commit 899a3f88b4d24dd19a7e949c736ce1331af09ce1, and intake v6 deployed successfully with JWT gateway verification disabled only for this origin-validated public intake endpoint.
+- Regex-based redaction is best-effort; customers should not submit sensitive personal documents or credentials in the inquiry form. Founder-only original contact/message remains in the CRM contact table.
