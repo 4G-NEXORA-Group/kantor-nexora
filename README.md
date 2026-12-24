@@ -23,14 +23,12 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 
 ## Status backend terverifikasi
 
-- Empat belas tabel inti Supabase tersedia; RLS aktif pada semuanya.
-- Satu profil Founder dengan role `founder`.
-- Dua puluh satu profil blueprint agen tersedia.
-- Tujuh kanal Team Chat tersedia.
-- Edge Function `nexora-agent-orchestrator` aktif versi 32 dengan JWT verification tetap aktif; `nexora-public-intake` aktif versi 4.
-- AI Runtime aktif dengan `require_founder_approval = true`; 21 agen tercatat diizinkan. Maksimal 3 agen per proses.
-- Kebijakan `require_founder_approval` tetap aktif dan maksimal tiga agen dapat dipilih per proses.
-- Build frontend dan deployment GitHub Pages terakhir lulus.
+- Supabase project `4G-NEXORA-VHQ` aktif; RLS CRM dan pengaturan otomasi Founder aktif.
+- Satu akun Founder terdaftar dengan role `founder`.
+- Dua puluh satu agen terdaftar dan diizinkan untuk penggunaan terkontrol; batas maksimum 3 agen dalam satu run. Ini bukan berarti 21 agen bekerja terus-menerus.
+- AI Runtime aktif, Gemini menjadi provider pilot, dan `require_founder_approval = true`.
+- `nexora-agent-orchestrator` aktif versi 33 (JWT verification ON); `nexora-public-intake` aktif versi 6.
+- Build React/Vite dan Deno type-check berhasil pada kode otomasi terbaru; deployment GitHub Pages untuk dokumentasi akhir sedang diterbitkan.
 
 Lihat [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) untuk status teknis dan batasan terkini.
 
@@ -89,8 +87,9 @@ npm run preview
 - Formulir pelanggan baru secara otomatis memicu satu 4G Sales AI dengan konteks yang disamarkan. Hasil masuk ke kanal Commercial & Sales, status CRM diperbarui, dan Founder menerima notifikasi internal.
 - Analisis manual tetap tersedia. Tidak ada pesan keluar, harga final, pembayaran, atau transaksi otomatis.
 - Perlindungan dasar: allowlist origin website, validasi input, honeypot, request UUID/idempotency, payload maksimum 12 KB, dan batas 5 request per jaringan per 30 menit (HMAC hash alamat jaringan).
-- Turnstile CAPTCHA belum dikonfigurasi. Submit form publik dan pemrosesan AI nyata belum diuji end-to-end; ada satu inquiry yang telah ada sebelumnya dan tidak disentuh oleh perubahan ini.
-- Migrasi SQL sumber: 014_crm_public_intake_and_sales_inbox.sql.
-- Edge Function sumber: supabase/functions/nexora-public-intake/index.ts.
+- Turnstile CAPTCHA belum dikonfigurasi. Submit form publik dan pemrosesan AI nyata belum diuji end-to-end; ada satu inquiry pra-otomasi yang tidak diubah oleh implementasi ini.
+- Migrasi otomasi AI: `supabase/migrations/20261224103000_crm_sales_ai_event_automation.sql`.
+- Edge Function intake: `supabase/functions/nexora-public-intake/index.ts`.
+- Edge Function orchestrator: `supabase/functions/nexora-agent-orchestrator/index.ts`.
 - Rencana dan batasan lengkap: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - WhatsApp: tautan undangan grup pribadi tidak dapat dipakai langsung untuk memasukkan bot. Groups API Meta memerlukan OBA dan grup yang dibuat lewat API; lihat [persyaratan resmi Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
