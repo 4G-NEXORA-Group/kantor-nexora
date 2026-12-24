@@ -40,8 +40,11 @@ function redactMessage(message: string, name: string, company: string, email: st
   }
   result = result
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email disamarkan]")
+    .replace(/\b(?:NIK|No\.?\s*KTP|Nomor\s*KTP|NPWP|Nomor\s*Identitas)\b\s*[:=]?\s*[A-Z0-9./-]{6,}/gi, "[nomor identitas disamarkan]")
+    .replace(/\b\d{16}\b/g, "[nomor identitas disamarkan]")
     .replace(/\+?\d[\d\s().-]{7,}\d/g, "[nomor disamarkan]")
-    .replace(/\b(password|kata sandi|api[_ -]?key|token|secret|nomor rekening)\b\s*[:=]?\s*\S+/gi, "$1: [informasi disamarkan]");
+    .replace(/\b(alamat|address|domisili)\b\s*[:=]\s*[^;\n]+/gi, "$1: [alamat disamarkan]")
+    .replace(/\b(password|kata sandi|api[_ -]?key|token|secret|nomor rekening|no\.? rekening|account number)\b\s*[:=]?\s*\S+/gi, "$1: [informasi disamarkan]");
   return result.trim().length >= 10 ? result.trim() : "Ringkasan kebutuhan disamarkan karena memuat data kontak.";
 }
 
