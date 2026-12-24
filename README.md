@@ -17,6 +17,7 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 - Task Manager dan Approval Center.
 - Knowledge Base internal.
 - Executive Reports dan ekspor CSV.
+- Founder-only Sales Inbox untuk permintaan pelanggan dari website global, dengan CRM privat, status prospek, catatan tindak lanjut, dan analisis Sales AI manual.
 - NEXORA Team Chat dengan tujuh kanal.
 - AI Orchestrator dan Operations Center untuk pekerjaan AI yang dijalankan secara manual.
 
@@ -73,3 +74,16 @@ npm run preview
 - Provider secret hanya disimpan melalui Supabase Edge Function Secrets.
 - Jangan mengaktifkan semua agen sekaligus.
 - Tindakan finansial, legal, publikasi, pesan eksternal, akses data sensitif, dan perubahan produksi tetap memerlukan persetujuan Founder.
+
+## Integrasi website global dan CRM — 24 Desember 2026
+
+- Website global: https://4g-nexora-group.github.io/kantor-nexora/global-site/
+- Form kontak memanggil Edge Function nexora-public-intake; permintaan disimpan ke CRM privat.
+- Tabel CRM: crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. Data kontak dan pesan asli disimpan terpisah dari ringkasan tersamarkan untuk AI.
+- Sales Inbox hanya ditampilkan pada sesi Founder. Permintaan baru menghasilkan notifikasi internal pada kanal Commercial & Sales.
+- Tombol 4G Sales AI hanya berjalan setelah Founder meninjau prompt dan menekan tombol secara manual. Tidak ada pesan keluar, harga final, pembayaran, atau transaksi otomatis.
+- Perlindungan dasar: allowlist origin website, validasi input, honeypot, request UUID/idempotency, payload maksimum 12 KB, dan batas 5 request per jaringan per 30 menit (HMAC hash alamat jaringan).
+- Turnstile CAPTCHA belum dikonfigurasi. Uji pengiriman form dengan data pelanggan nyata belum dijalankan; jangan memasukkan data demo pada CRM produksi.
+- Migrasi SQL sumber: 014_crm_public_intake_and_sales_inbox.sql.
+- Edge Function sumber: supabase/functions/nexora-public-intake/index.ts.
+- Rencana dan batasan lengkap: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
