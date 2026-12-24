@@ -285,6 +285,7 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
           channel_id: "commercial",
           prompt: aiPrompt.trim(),
           agent_ids: ["sales"],
+          crm_inquiry_id: selected.id,
         },
       });
       if (invokeError || data?.error || data?.ok === false) {
