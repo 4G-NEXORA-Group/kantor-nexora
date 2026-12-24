@@ -1,5 +1,3 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-
 const ALLOWED_ORIGINS = new Set(["https://4g-nexora-group.github.io"]);
 const MAX_BODY_BYTES = 12_000;
 
