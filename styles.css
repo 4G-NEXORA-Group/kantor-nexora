@@ -490,3 +490,83 @@
  .finance-form-footer{align-items:stretch;flex-direction:column}
  .finance-form-footer .primary,.finance-void-confirm{justify-content:center}
 }
+
+
+/* Public CRM inquiry form and private Founder Sales Inbox */
+.honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
+.crm-page{display:grid;gap:15px;min-width:0}
+.crm-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.crm-stat{padding:15px;border:1px solid #243b51;border-radius:12px;background:linear-gradient(145deg,#102437,#0b1927);min-width:0}
+.crm-stat span,.crm-stat small{display:block;color:#8299ae;font-size:9px}
+.crm-stat strong{display:block;color:#f0f5fa;font:800 24px Manrope,sans-serif;margin:7px 0 3px}
+.crm-toolbar{display:flex;align-items:center;gap:10px;padding:11px;flex-wrap:wrap}
+.crm-search{display:flex;align-items:center;gap:9px;flex:1;min-width:220px;padding:0 10px;color:#83a9bd}
+.crm-search input{width:100%;border:0!important;background:transparent!important;outline:none;color:#eaf0fa;padding:9px 0}
+.crm-toolbar select,.crm-edit-grid select,.crm-note-label textarea,.crm-ai-prompt{border:1px solid #2a435a;border-radius:8px;background:#0a1927;color:#eaf0fa;padding:10px;font:inherit;font-size:10px;min-width:0}
+.crm-toolbar select{min-width:155px}
+.crm-error,.crm-success{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border-radius:9px;font-size:10px;line-height:1.6}
+.crm-error{border:1px solid #784a43;background:#3b2526;color:#ffc2b7}
+.crm-success{border:1px solid #286c5d;background:#102c2c;color:#a8f0d4}
+.crm-layout{display:grid;grid-template-columns:minmax(280px,.88fr) minmax(0,1.5fr);gap:13px;align-items:start}
+.crm-list,.crm-detail{padding:15px;min-width:0}
+.crm-live{display:inline-flex;align-items:center;gap:6px;color:#8cdbc1;font-size:8px;letter-spacing:1px}
+.crm-live span{width:6px;height:6px;background:#55d6a7;border-radius:50%;box-shadow:0 0 10px #55d6a7}
+.crm-list-items{display:grid;gap:8px;max-height:700px;overflow:auto;padding-right:3px}
+.crm-list-item{display:grid;gap:5px;text-align:left;width:100%;padding:12px;border:1px solid #243b51;border-radius:10px;background:#0b1a28;color:#eaf0fa;min-width:0;transition:border-color .16s,background .16s}
+.crm-list-item:hover,.crm-list-item.selected{border-color:#4f9c9a;background:#10263a}
+.crm-list-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.crm-list-top>b{font-size:11px;overflow-wrap:anywhere}
+.crm-company,.crm-service,.crm-snippet,.crm-list-meta{display:block;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
+.crm-company,.crm-list-meta{color:#8299ae}
+.crm-service{color:#7bd7cc;font-weight:700}
+.crm-snippet{color:#c1ceda;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.crm-status{display:inline-flex;align-items:center;white-space:nowrap;border-radius:20px;padding:4px 7px;background:#26384a;color:#c5d6e5;font-size:8px;font-weight:700}
+.crm-status.status-new{background:#3c3020;color:#f5d58b}
+.crm-status.status-reviewing{background:#15364a;color:#9bd9f2}
+.crm-status.status-qualified,.crm-status.status-proposal_draft{background:#173a34;color:#91e5c7}
+.crm-status.status-won{background:#194a39;color:#a6efc8}
+.crm-status.status-lost,.crm-status.status-closed{background:#3d2b30;color:#e7aeb5}
+.crm-empty{display:flex;min-height:190px;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;color:#849aaf;font-size:10px;line-height:1.6;padding:20px}
+.crm-empty svg{color:#76d8ca}
+.crm-empty b{color:#d9e5ef;font-size:11px}
+.crm-empty span{max-width:300px}
+.crm-contact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
+.crm-contact-grid>div{min-width:0;padding:10px;border:1px solid #263d52;border-radius:8px;background:#0a1927}
+.crm-contact-grid small,.crm-contact-grid b{display:block;overflow-wrap:anywhere}
+.crm-contact-grid small{color:#7e96ac;font-size:8px;margin-bottom:5px}
+.crm-contact-grid b{font-size:10px;color:#e5eef7}
+.crm-message-block{padding:13px;border-radius:9px;border:1px solid #2a4359;background:#0a1927}
+.crm-section-label{font-size:8px;letter-spacing:1px;color:#79cfc5;font-weight:800}
+.crm-message-block p{font-size:10px;color:#d3dee9;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0}
+.crm-source-line{color:#7790a7;font-size:8px;line-height:1.6;margin:9px 0 14px}
+.crm-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.crm-edit-grid label,.crm-note-label{display:grid;gap:6px;color:#a9bdce;font-size:9px}
+.crm-edit-grid select{width:100%}
+.crm-note-label{margin-top:12px}
+.crm-note-label textarea,.crm-ai-prompt{width:100%;resize:vertical;line-height:1.6}
+.crm-save{margin-top:10px}
+.crm-ai-box{margin-top:18px;padding:14px;border:1px solid #315c63;border-radius:11px;background:linear-gradient(145deg,#102b35,#0b1c2b)}
+.crm-ai-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#83d8c7}
+.crm-ai-head h4{margin:7px 0 0;color:#eaf4f4;display:flex;align-items:center;gap:7px;font-size:12px}
+.crm-ai-box>p{color:#a4bac7;font-size:9px;line-height:1.7}
+.crm-prepare,.crm-run{margin-top:5px}
+.crm-ai-prompt{margin-top:10px;min-height:140px;background:#081723}
+.crm-run{width:100%;justify-content:center}
+.crm-ai-footnote{display:flex;gap:6px;align-items:flex-start;color:#8da9b7;font-size:8px;line-height:1.6;margin-top:11px}
+.crm-spin{animation:crm-spin .9s linear infinite}
+@keyframes crm-spin{to{transform:rotate(360deg)}}
+@media(max-width:1050px){.crm-layout{grid-template-columns:minmax(240px,.85fr) minmax(0,1.3fr)}}
+@media(max-width:860px){.crm-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-layout{grid-template-columns:1fr}.crm-list-items{max-height:410px}}
+@media(max-width:600px){
+ .crm-toolbar{align-items:stretch}
+ .crm-search{flex-basis:100%;padding:3px 7px}
+ .crm-toolbar select{flex:1;min-width:0}
+ .crm-toolbar>.text-btn{justify-content:center}
+ .crm-list,.crm-detail{padding:11px}
+ .crm-contact-grid{grid-template-columns:1fr 1fr;gap:7px}
+ .crm-contact-grid>div{padding:8px}
+ .crm-list-top{flex-wrap:wrap}
+ .crm-stat strong{font-size:20px}
+ .crm-edit-grid{grid-template-columns:1fr 1fr}
+ .crm-prepare,.crm-save,.crm-run{width:100%;justify-content:center}
+}
