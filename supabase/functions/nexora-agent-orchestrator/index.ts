@@ -255,11 +255,11 @@ async function ask(a:Row,p:string,hist:Row[],provider:ProviderConfig,maxTokens=8
 type AgentRunExecution={
  url:string;anon:string;token:string;service:string;founderId:string;founderEmail:string;founderName:string;
  room:string;prompt:string;context:Row[];selected:Row[];providers:Record<ProviderId,ProviderConfig>;defaultProviderId:ProviderId;runId:string;
- activeJob:string|null;activeRoom:string|null;activeTitle:string;attempts:number;
+ activeJob:string|null;activeRoom:string|null;activeTitle:string;attempts:number;inquiryId:string|null;
 };
 
 async function processAgentRun(args:AgentRunExecution):Promise<void>{
- const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,providers,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts}=args;
+ const {url,anon,token,service,founderId,founderEmail,founderName,room,prompt,selected,providers,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts,inquiryId}=args;
  const context=[...args.context],outputs:Row[]=[],failures:string[]=[];
  const quotaBlockedProviders=new Map<ProviderId,string>();
  const wallDeadline=Date.now()+132000;
@@ -319,6 +319,11 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
    await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:finalStatus,run_id:runId,attempts,error_message:failures.join("\n").slice(0,1200),completed_at:new Date().toISOString()}});
    await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:done?"agent_job_completed":"agent_job_failed",title:done?"Pekerjaan AI selesai":"Pekerjaan AI gagal",body:activeTitle+" — "+(done?outputs.length+" agen memberikan respons.":"Periksa konfigurasi provider dan riwayat proses."),channel_id:activeRoom,related_run_id:runId}]});
   }
+  if(inquiryId){
+   const aiStatus=done?"completed":"failed";
+   await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_analysis_status:aiStatus,ai_run_id:runId,ai_error:failures.join("\n").slice(0,800),ai_completed_at:new Date().toISOString()}});
+   await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:done?"crm_sales_ai_completed":"crm_sales_ai_failed",title:done?"Analisis prospek selesai":"Analisis prospek perlu ditinjau",body:activeTitle+" — "+(done?"4G Sales AI telah menyiapkan draft internal.":"Periksa riwayat AI Orchestrator untuk melihat kendala."),channel_id:"commercial",related_run_id:runId}]});
+  }
  }catch(error){
   const message=(error instanceof Error?error.message:"Background agent run failed.").slice(0,800);
   console.error("nexora-agent-background-run",JSON.stringify({run_id:runId,error:message}));
@@ -328,6 +333,10 @@ async function processAgentRun(args:AgentRunExecution):Promise<void>{
    if(activeJob){
     await db(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(activeJob)+"&status=eq.running",{method:"PATCH",prefer:"return=minimal",body:{status:"failed",run_id:runId,attempts,error_message:message,completed_at:new Date().toISOString()}});
     await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:"agent_job_failed",title:"Pekerjaan AI gagal",body:activeTitle+" — "+message.slice(0,250),channel_id:activeRoom,related_run_id:runId}]});
+   }
+   if(inquiryId){
+    await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_analysis_status:"failed",ai_run_id:runId,ai_error:message,ai_completed_at:new Date().toISOString()}});
+    await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founderId,notification_type:"crm_sales_ai_failed",title:"Analisis prospek gagal",body:activeTitle+" — "+message.slice(0,180),channel_id:"commercial",related_run_id:runId}]});
    }
   }catch(saveError){console.error("nexora-agent-background-audit",saveError instanceof Error?saveError.message:"failed to persist background error")}
  }
