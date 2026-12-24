@@ -155,11 +155,80 @@ Deno.serve(async (request: Request) => {
       p_raw_message: rawMessage,
     }, supabaseUrl, serviceKey);
 
+    // Auto-trigger one internal Sales AI draft. The worker receives only inquiry_id and fetches redacted CRM fields.
+    try {
+      const settingsResponse = await fetch(supabaseUrl + "/rest/v1/agent_automation_settings?id=eq.true&select=auto_sales_on_new_inquiry", {
+        headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (settingsResponse.ok) {
+        const settings = await settingsResponse.json();
+        if (settings?.[0]?.auto_sales_on_new_inquiry === true) {
+          const inquiryResponse = await fetch(supabaseUrl + "/rest/v1/crm_inquiries?request_id=eq." + encodeURIComponent(requestId) + "&select=id,ai_analysis_status&limit=1", {
+            headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+            signal: AbortSignal.timeout(5_000),
+          });
+          if (!inquiryResponse.ok) throw new Error("crm_inquiry_lookup_failed");
+          const inquiries = await inquiryResponse.json();
+          const inquiryId = inquiries?.[0]?.id;
+          if (inquiryId && inquiries[0].ai_analysis_status === "not_started") {
+            const claimResponse = await fetch(supabaseUrl + "/rest/v1/crm_inquiries?id=eq." + encodeURIComponent(inquiryId) + "&ai_analysis_status=eq.not_started", {
+              method: "PATCH",
+              headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json", Prefer: "return=representation" },
+              body: JSON.stringify({ ai_analysis_status: "queued", ai_requested_at: new Date().toISOString(), ai_error: "" }),
+              signal: AbortSignal.timeout(5_000),
+            });
+            if (!claimResponse.ok) throw new Error("crm_inquiry_queue_failed");
+            const claimed = await claimResponse.json();
+            if (claimed?.length) {
+              const dispatch = async () => {
+                try {
+                  const response = await fetch(supabaseUrl + "/functions/v1/nexora-agent-orchestrator", {
+                    method: "POST",
+                    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+                    body: JSON.stringify({ mode: "internal_crm_inquiry", inquiry_id: inquiryId }),
+                    signal: AbortSignal.timeout(12_000),
+                  });
+                  const result = await response.json().catch(() => ({}));
+                  if (!response.ok || result?.error || result?.ok === false) throw new Error(String(result?.error || "orchestrator_http_" + response.status).slice(0, 300));
+                } catch (dispatchError) {
+                  const message = dispatchError instanceof Error ? dispatchError.message : "dispatch_failed";
+                  console.error("crm-sales-ai-dispatch", message);
+                  try {
+                    await fetch(supabaseUrl + "/rest/v1/crm_inquiries?id=eq." + encodeURIComponent(inquiryId), {
+                      method: "PATCH",
+                      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+                      body: JSON.stringify({ ai_analysis_status: "failed", ai_error: "Pemicu AI gagal: " + message.slice(0, 500), ai_completed_at: new Date().toISOString() }),
+                    });
+                    const founders = await fetch(supabaseUrl + "/rest/v1/profiles?role=eq.founder&select=id&limit=1", {
+                      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+                    }).then((response) => response.json());
+                    if (founders?.[0]?.id) await fetch(supabaseUrl + "/rest/v1/founder_notifications", {
+                      method: "POST",
+                      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" },
+                      body: JSON.stringify([{ recipient_id: founders[0].id, notification_type: "crm_sales_ai_failed", title: "Analisis otomatis belum berjalan", body: "Permintaan tetap tersimpan di CRM. " + message.slice(0, 180), channel_id: "commercial" }]),
+                    });
+                  } catch { /* inquiry remains visible to Founder even if notification delivery fails */ }
+                }
+              };
+              // @ts-ignore Supabase Edge Runtime provides waitUntil for bounded dispatch.
+              EdgeRuntime.waitUntil(dispatch());
+            }
+          }
+        }
+      } else {
+        console.error("crm-sales-ai-settings", "automation_settings_lookup_failed");
+      }
+    } catch (automationError) {
+      console.error("crm-sales-ai-enqueue", automationError instanceof Error ? automationError.message : "enqueue_failed");
+    }
+
     return jsonResponse({
       ok: true,
       request_id: requestId,
       status: "received",
-      message: "Permintaan telah diterima dan akan ditinjau oleh tim 4G NEXORA.",
+      automation: "queued_if_enabled",
+      message: "Permintaan diterima. Tim 4G NEXORA akan meninjau hasil analisis internal.",
     }, 200, origin);
   } catch (error) {
     console.error("nexora-public-intake", error instanceof Error ? error.message : "unknown_error");
