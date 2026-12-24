@@ -9,6 +9,7 @@ import TeamChat from './TeamChat';
 import AgentOrchestrator from './AgentOrchestrator';
 import AgentOperations from './AgentOperations';
 import FinanceDashboard from './FinanceDashboard';
+import SalesInbox from './SalesInbox';
 import FounderLogin from './FounderLogin';
 import PasswordRecovery from './PasswordRecovery';
 import FounderAccessScreen from './FounderAccessScreen';
@@ -17,7 +18,7 @@ import type { Session } from '@supabase/supabase-js';
 import { APPROVAL_AUDIT_STORAGE_KEY, APPROVALS_STORAGE_KEY, emptyApprovalDetails, initialApprovals } from './approvalData';
 import type { ApprovalAuditEntry, ApprovalDetails, ApprovalRequest, ApprovalStatus, NewApprovalRequest } from './approvalData';
 import { createWorkspaceApprovalRequest, createWorkspaceTask, loadWorkspaceData, recordWorkspaceApprovalDecision, saveWorkspaceApprovalDetails } from './workspaceRepository';
-import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, BrainCircuit, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users, Volume2, VolumeX, Workflow, Wallet } from 'lucide-react';
+import { Activity, ArrowUpRight, BarChart3, Bell, BookOpen, Bot, BrainCircuit, Building2, CheckCircle2, ClipboardList, Command, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Users, Volume2, VolumeX, Workflow, Wallet, Inbox } from 'lucide-react';
 
 type Task={id:string|number,title:string,division:string,priority:string,status:string};
 type FounderProfile={id:string;display_name:string;role:'founder'|'admin'|'operator'|'viewer'};
@@ -202,7 +203,7 @@ export default function App(){
   if(profileLoading)return <FounderAccessScreen title="Memeriksa hak akses" message="Akun terautentikasi. Sistem sedang memeriksa role Founder pada database." loading email={session.user.email}/>;
   if(profileError||!founderProfile||founderProfile.role!=='founder')return <FounderAccessScreen title="Akses Founder belum diberikan" message={profileError||"Akun ini berhasil masuk, tetapi belum memiliki role Founder pada database. Minta administrator proyek menetapkan role Founder untuk akun yang benar."} email={session.user.email} onSignOut={signOutFounder}/>;
  }
- const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck],['chat','Team Chat',MessageCircle],['orchestrator','AI Orchestrator',BrainCircuit],['operations','Operations Center',Workflow],...(founderAuthenticated?[['finance','Finance',Wallet] as [string,string,typeof LayoutDashboard]]:[]),['knowledge','Knowledge Base',BookOpen],['reports','Executive Reports',BarChart3]];
+ const nav: [string,string,typeof LayoutDashboard][]=[['overview','Overview',LayoutDashboard],['office','3D Virtual Office',Building2],['agents','AI Agents',Bot],['tasks','Task Manager',ClipboardList],['approvals','Approval Center',ShieldCheck],['chat','Team Chat',MessageCircle],['orchestrator','AI Orchestrator',BrainCircuit],['operations','Operations Center',Workflow],...(founderAuthenticated?[[ 'sales-inbox','Sales Inbox',Inbox] as [string,string,typeof LayoutDashboard],['finance','Finance',Wallet] as [string,string,typeof LayoutDashboard]]:[]),['knowledge','Knowledge Base',BookOpen],['reports','Executive Reports',BarChart3]];
  async function addTask(){
   if(!taskTitle.trim())return;
   const title=taskTitle.trim();
@@ -294,6 +295,7 @@ export default function App(){
   {tab==='chat'&&<TeamChat demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'} roomId={chatRoomId} onRoomChange={setChatRoomId}/>}
   {tab==='orchestrator'&&<AgentOrchestrator demoMode={demoMode} founderId={session?.user.id} founderName={founderProfile?.display_name||'Founder / CEO'}/>}
   {tab==='operations'&&<AgentOperations demoMode={demoMode} founderId={session?.user.id} onOpenChat={(room)=>{setChatRoomId(room);setTab('chat')}}/>}
+  {tab==='sales-inbox'&&founderAuthenticated&&<SalesInbox founderId={session?.user.id}/>}
   {tab==='knowledge'&&<KnowledgeBase demoMode={demoMode} founderId={session?.user.id}/>}
   {tab==='finance'&&<FinanceDashboard demoMode={demoMode} founderId={session?.user.id}/>}
   {tab==='reports'&&<ExecutiveReports tasks={tasks} approvals={approvals}/>}
