@@ -1,6 +1,6 @@
 # 4G NEXORA GROUP — Status Implementasi Terverifikasi
 
-**Pembaruan:** 16 Desember 2026  
+**Pembaruan:** 24 Desember 2026  
 **Build aplikasi:** Build 09 + pemulihan kata sandi Founder  
 **Repository:** https://github.com/4G-NEXORA-Group/kantor-nexora  
 **Website:** https://4g-nexora-group.github.io/kantor-nexora/
@@ -215,3 +215,18 @@ Status koneksi:
 - No operational `agent_runs` have yet been created. Runtime is ready but does not execute in the background; a Founder must submit a prompt from the AI Orchestrator UI.
 - First operating test should request an internal, sale-ready UMKM website offer, marketing assets, and sales follow-up plan. Do not send external messages, publish, take payments, or treat AI-generated prices as market-verified without Founder review.
 - Additional providers and persistent provider-per-agent assignment are planned as a separate phase. Do not add provider keys or incur paid-provider usage without explicit Founder approval.
+
+## 8. Website Global — CRM intake dan Sales Inbox (24 Desember 2026)
+
+Status: lapisan backend dan antarmuka awal sudah diterapkan.
+
+- Edge Function nexora-public-intake aktif pada Supabase, deployment v2. JWT verification dinonaktifkan hanya pada endpoint intake publik; nexora-agent-orchestrator tetap mewajibkan JWT.
+- Website global mengirim formulir kontak ke endpoint intake. Origin yang diizinkan saat ini hanya https://4g-nexora-group.github.io.
+- Database memiliki crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. RLS aktif dan role anon tidak dapat membaca tabel CRM.
+- Data kontak terpisah dari ringkasan kebutuhan tersamarkan. Ringkasan tersamarkan menjadi satu-satunya konten permintaan yang otomatis disiapkan untuk AI.
+- Sales Inbox tersedia khusus role Founder pada Virtual HQ. Permintaan baru memicu notifikasi internal; Founder dapat mengubah status, prioritas, dan catatan tindak lanjut.
+- Analisis 4G Sales AI bersifat manual: Founder meninjau/mengedit prompt dan menjalankan satu agen sales. Tidak ada pengiriman pesan eksternal, penawaran final, transaksi, pembayaran, atau publikasi otomatis.
+- Proteksi dasar aktif: validasi, consent, honeypot, batas payload 12 KB, idempotency berdasarkan UUID, dan rate limit 5 request per jaringan per 30 menit dengan HMAC hash alamat.
+- Belum aktif: Turnstile CAPTCHA, email/WhatsApp Business outbound, payment gateway, client portal, dan uji submit end-to-end memakai data pelanggan. Tidak ada record contoh yang ditanam di database produksi.
+
+Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
