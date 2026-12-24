@@ -227,6 +227,8 @@ Status: lapisan backend dan antarmuka awal sudah diterapkan.
 - Sales Inbox tersedia khusus role Founder pada Virtual HQ. Permintaan baru memicu notifikasi internal; Founder dapat mengubah status, prioritas, dan catatan tindak lanjut.
 - Analisis 4G Sales AI bersifat manual: Founder meninjau/mengedit prompt dan menjalankan satu agen sales. Tidak ada pengiriman pesan eksternal, penawaran final, transaksi, pembayaran, atau publikasi otomatis.
 - Proteksi dasar aktif: validasi, consent, honeypot, batas payload 12 KB, idempotency berdasarkan UUID, dan rate limit 5 request per jaringan per 30 menit dengan HMAC hash alamat.
-- Belum aktif: Turnstile CAPTCHA, email/WhatsApp Business outbound, payment gateway, client portal, dan uji submit end-to-end memakai data pelanggan. Tidak ada record contoh yang ditanam di database produksi.
+- Build Check serta deployment GitHub Pages berhasil pada commit 9faae5cb2398e0c43879f487c7649fcc0f914a89; npm build dan Deno check dua Edge Function lulus.
+- Belum aktif: Turnstile CAPTCHA, email/WhatsApp Business outbound, payment gateway, dan client portal.
+- Submit form end-to-end dari browser publik belum diuji. Tidak ada record pelanggan contoh yang ditanam di database produksi.
 
 Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
