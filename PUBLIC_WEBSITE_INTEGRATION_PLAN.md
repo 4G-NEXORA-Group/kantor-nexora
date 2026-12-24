@@ -101,7 +101,7 @@ Tabel CRM produksi: `crm_inquiries` dan `crm_inquiry_contacts` sudah dibuat deng
 Data kontak seperti nama, email, dan telepon disimpan terpisah dari konteks AI. Akses baca di Virtual HQ hanya untuk Founder sampai peran pengguna dan mandat divisi disetujui lebih lanjut. Website publik tidak mendapatkan hak SELECT atau UPDATE pada tabel ini.
 
 Sebelum pesan dikirim ke model AI:
-- Hilangkan nama, email, nomor telepon, nomor identitas, nomor rekening, alamat rinci, dan informasi rahasia.
+- Intake v6 menyamarkan nama dan perusahaan yang diberikan, email, nomor telepon, pola NIK/KTP/NPWP, pola 16 digit, label alamat/domisiIi, pola rekening, password, API key, token dan secret. Penyaringan pola bersifat best-effort, bukan jaminan mendeteksi semua PII.
 - Kirim hanya kategori usaha, jenis layanan, ringkasan masalah, kisaran anggaran jika relevan, serta urgensi.
 - Simpan data kontak hanya untuk tindak lanjut yang disetujui dan tentukan masa retensi/penghapusan sesuai kebijakan privasi perusahaan.
 - Jangan kirim data pelanggan ke Gemini Free Tier. Gunakan ringkasan anonim atau tunggu persetujuan Founder untuk model/provider dengan ketentuan data yang sesuai.
