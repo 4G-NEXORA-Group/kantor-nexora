@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+<title id="title">4G NEXORA Group</title><desc id="desc">Logo korporat biru, cyan, dan emas dengan bintang, tulisan 4G NEXORA GROUP dan tagline Build Innovate Grow Together.</desc>
+<defs>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06265e"/><stop offset=".48" stop-color="#0878dc"/><stop offset="1" stop-color="#13c9f0"/></linearGradient>
+ <linearGradient id="swoosh" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#07285f"/><stop offset=".42" stop-color="#0878e8"/><stop offset="1" stop-color="#06c7ef"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe78c"/><stop offset=".45" stop-color="#f8c52d"/><stop offset="1" stop-color="#bf7c00"/></linearGradient>
+</defs>
+<rect width="1400" height="900" fill="#fff"/>
+<g>
+ <text x="255" y="390" font-family="Arial,Helvetica,sans-serif" font-size="370" font-weight="900" font-style="italic" letter-spacing="-38" fill="url(#blue)">4G</text>
+ <path d="M150 386 C270 525 735 468 1024 281 C1110 226 1181 150 1192 114 C1161 291 1030 389 847 459 C583 560 236 558 150 477 C93 424 111 383 182 328" fill="none" stroke="url(#swoosh)" stroke-width="27" stroke-linecap="round"/>
+ <path d="M1167 70 L1192 137 L1259 160 L1192 183 L1167 250 L1143 183 L1076 160 L1143 137 Z" fill="url(#gold)"/>
+ <path d="M1167 101 L1184 151 L1234 160 L1184 169 L1167 220 L1149 169 L1099 160 L1149 151 Z" fill="#ffdd58" opacity=".72"/>
+</g>
+<g font-family="Arial,Helvetica,sans-serif" font-weight="900">
+ <text x="72" y="660" font-size="126" letter-spacing="1" fill="#08285e">4G NE</text>
+ <text x="643" y="660" font-size="126" fill="#058ce8">X</text>
+ <text x="724" y="660" font-size="126" letter-spacing="1" fill="#08285e">ORA</text>
+ <path d="M95 721 H452 M948 721 H1304" stroke="url(#blue)" stroke-width="8" stroke-linecap="round"/>
+ <text x="700" y="745" text-anchor="middle" font-size="64" letter-spacing="28" fill="#08285e">GROUP</text>
+ <text x="700" y="820" text-anchor="middle" font-size="39" letter-spacing="13" fill="#08285e" font-weight="700">BUILD <tspan fill="#058ce8">•</tspan> INNOVATE <tspan fill="#058ce8">•</tspan> GROW <tspan fill="#058ce8">•</tspan> TOGETHER</text>
+</g></svg>

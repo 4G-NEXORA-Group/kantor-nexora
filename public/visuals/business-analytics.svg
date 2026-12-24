@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="Ilustrasi dashboard analitik bisnis">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eaf4ff"/><stop offset="1" stop-color="#fff6dd"/></linearGradient><linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#062a68"/><stop offset="1" stop-color="#0e75cf"/></linearGradient></defs>
+<rect width="760" height="440" rx="28" fill="url(#b)"/><circle cx="650" cy="65" r="70" fill="#f3c44c" opacity=".3"/>
+<rect x="77" y="62" width="505" height="284" rx="20" fill="url(#screen)" stroke="#fff" stroke-width="10"/><rect x="104" y="91" width="450" height="228" rx="9" fill="#f8fbff"/>
+<rect x="126" y="111" width="132" height="14" rx="7" fill="#123b79"/><rect x="126" y="140" width="190" height="8" rx="4" fill="#d6e4f4"/>
+<rect x="126" y="172" width="175" height="119" rx="12" fill="#edf5ff"/><path d="M148 265L178 235L205 247L242 205L277 222" fill="none" stroke="#087ddb" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M148 278H280" stroke="#cedff2" stroke-width="3"/>
+<rect x="322" y="172" width="210" height="55" rx="10" fill="#eef5fd"/><rect x="341" y="190" width="70" height="17" rx="8" fill="#e8b23b"/><rect x="424" y="190" width="88" height="10" rx="5" fill="#b7cde7"/>
+<rect x="322" y="239" width="210" height="52" rx="10" fill="#eef5fd"/><path d="M344 273V259M378 273V249M412 273V255M446 273V244M480 273V251" stroke="#0b83d9" stroke-width="13" stroke-linecap="round"/>
+<path d="M45 349H610L568 386H88Z" fill="#c9d9eb"/><path d="M296 350H361L346 366H311Z" fill="#9bb7d4"/>
+<rect x="610" y="196" width="102" height="126" rx="18" fill="#fff" stroke="#d2e2f4" stroke-width="5"/><circle cx="661" cy="235" r="25" fill="#f2c24b"/><path d="M648 236L657 245L676 223" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><rect x="632" y="278" width="58" height="8" rx="4" fill="#0e4b98"/><rect x="642" y="294" width="38" height="6" rx="3" fill="#90afd2"/>
+</svg>

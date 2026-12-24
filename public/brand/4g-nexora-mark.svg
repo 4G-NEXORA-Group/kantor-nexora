@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="4G NEXORA mark">
+<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06265e"/><stop offset=".55" stop-color="#0878dc"/><stop offset="1" stop-color="#13c9f0"/></linearGradient><linearGradient id="s" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#06265e"/><stop offset=".55" stop-color="#078ce9"/><stop offset="1" stop-color="#09c9ef"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffeb9b"/><stop offset=".5" stop-color="#f5bd21"/><stop offset="1" stop-color="#bb7900"/></linearGradient></defs>
+<rect width="512" height="512" rx="70" fill="#fff"/>
+<text x="68" y="320" font-family="Arial,Helvetica,sans-serif" font-size="270" font-weight="900" font-style="italic" letter-spacing="-22" fill="url(#b)">4G</text>
+<path d="M40 318 C120 410 340 376 438 210 C465 164 468 130 467 105 C457 236 342 344 202 370 C94 390 29 367 40 318Z" fill="none" stroke="url(#s)" stroke-width="18" stroke-linecap="round"/>
+<path d="M438 45 L455 91 L501 108 L455 124 L438 170 L422 124 L376 108 L422 91Z" fill="url(#g)"/>
+</svg>

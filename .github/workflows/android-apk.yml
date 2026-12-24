@@ -56,15 +56,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y imagemagick
-          LOGO="public/brand/4g-nexora-logo.jpg"
+          LOGO="public/brand/4g-nexora-mark.svg"
           test -f "$LOGO" || { echo "::error::4G NEXORA logo is missing."; exit 1; }
           while IFS=: read -r density size foreground; do
             dir="android/app/src/main/res/mipmap-$density"
             mkdir -p "$dir"
             for icon in ic_launcher.png ic_launcher_round.png; do
-              convert "$LOGO" -resize "${size}x${size}^" -gravity center -background '#07111f' -extent "${size}x${size}" "$dir/$icon"
+              convert "$LOGO" -resize "${size}x${size}^" -gravity center -background '#ffffff' -extent "${size}x${size}" "$dir/$icon"
             done
-            convert "$LOGO" -resize "${foreground}x${foreground}^" -gravity center -background '#07111f' -extent "${foreground}x${foreground}" "$dir/ic_launcher_foreground.png"
+            convert "$LOGO" -resize "${foreground}x${foreground}^" -gravity center -background '#ffffff' -extent "${foreground}x${foreground}" "$dir/ic_launcher_foreground.png"
           done <<'SIZES'
           mdpi:48:108
           hdpi:72:162

@@ -157,7 +157,7 @@ export default function App(){
   function browserAlert(title:string,body:string,room:string,tag:string,targetTab:string='chat'){
    if(!alertsEnabled||!document.hidden||!('Notification' in window)||Notification.permission!=='granted')return;
    try{
-    const n=new Notification(title,{body,tag,icon:new URL(import.meta.env.BASE_URL+'brand/4g-nexora-logo.jpg',window.location.origin).toString()});
+    const n=new Notification(title,{body,tag,icon:new URL(import.meta.env.BASE_URL+'brand/4g-nexora-mark.svg',window.location.origin).toString()});
     n.onclick=()=>{window.focus();setTab(targetTab);if(targetTab==='chat')setChatRoomId(room);n.close()};
    }catch{/* Browser notifications are optional. */}
   }
@@ -275,7 +275,7 @@ export default function App(){
   setNotice('Keputusan simulasi dan riwayat audit diperbarui. Tidak ada tindakan eksternal yang dijalankan.');
  }
  return <div className="app-shell">
-  <aside className="sidebar"><div className="brand"><img className="brand-logo" src={import.meta.env.BASE_URL+"brand/4g-nexora-logo.jpg"} alt="Logo 4G Group"/><div><b>NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div></div>
+  <aside className="sidebar"><div className="brand"><img className="brand-logo" src={import.meta.env.BASE_URL+"brand/4g-nexora-mark.svg"} alt="Logo 4G Group"/><div><b>NEXORA GROUP</b><small>VIRTUAL HEADQUARTERS</small></div></div>
    <div className="workspace"><span className="eyebrow">WORKSPACE</span><div className="workspace-card"><Building2 size={18}/><div><b>4G Group</b><small>Founder workspace</small></div><span className="online"/></div></div>
    <span className="eyebrow nav-label">MANAGEMENT</span><nav>{nav.map(([id,label,Icon]:any)=><button key={id as string} className={tab===id?'nav-item active':'nav-item'} onClick={()=>setTab(id as string)}><Icon size={18}/>{label as string}{id==='approvals'&&approvals.filter(a=>a.status==='Menunggu').length>0&&<em>{approvals.filter(a=>a.status==='Menunggu').length}</em>}</button>)}</nav>
    <div className="sidebar-bottom"><div className="security-note"><LockKeyhole size={17}/><div><b>Approval-first mode</b><small>Agent tidak boleh menjalankan tindakan sensitif tanpa persetujuan Founder.</small></div></div><div className="profile"><div className="avatar">FR</div><div><b>Founder / CEO</b><small>4G NEXORA GROUP</small></div></div></div>

@@ -570,3 +570,44 @@
  .crm-edit-grid{grid-template-columns:1fr 1fr}
  .crm-prepare,.crm-save,.crm-run{width:100%;justify-content:center}
 }
+
+
+/* 4G NEXORA HQ — premium blue, gold and white theme */
+:root{color:#153565;background:#f4f8fe;color-scheme:light}html,body{background:#f4f8fe;color:#173765}body{background:#f4f8fe}
+.app-shell{background:radial-gradient(circle at 78% 0%,rgba(12,114,213,.08),transparent 35%),linear-gradient(180deg,#f7faff,#eff5fd)}
+.sidebar{background:#fff;border-right:1px solid #dce6f2;box-shadow:8px 0 28px rgba(20,52,95,.045)}.brand{color:#0c2e69}.brand-logo{width:48px;height:48px;object-fit:contain;background:#fff;border:1px solid #e4ebf5;border-radius:13px;padding:2px}.brand b{color:#0a2c68}
+.brand small,.workspace-card small,.profile small{color:#7386a0}.eyebrow{color:#9a7017}.workspace-card{background:#f3f7ff;border:1px solid #dce7f5;color:#55749a}.workspace-card b,.profile b{color:#173b70}
+.online,.mode span{background:#14a47a;box-shadow:0 0 10px #14a47a44}.nav-item{color:#506889}.nav-item.active,.nav-item:hover{background:#edf4ff;color:#075fb8}.nav-item em{background:#fff2cf;color:#94680e}
+.security-note{background:linear-gradient(110deg,#eff6ff,#fff8e6);border:1px solid #e5d6a8;color:#bb8a1c}.security-note b{color:#183967}.security-note small{color:#647b98}.profile{border-top:1px solid #e0e8f2}
+.avatar{background:linear-gradient(135deg,#0b62b8,#f1c14a);color:#fff}.main{background:transparent}.topbar{background:rgba(255,255,255,.94);border-bottom:1px solid #dce6f2;box-shadow:0 5px 20px rgba(20,52,95,.035)}.crumb{color:#8193aa}.topbar h1{color:#112f66}.mode{border-color:#e3d39e;background:#fff9e8;color:#946d16}.icon-btn{color:#315985}.auth-user-label{color:#3f5d82}
+.content{color:#183866}.hero{background:linear-gradient(116deg,#fff,#eef6ff 57%,#fff8e7);border:1px solid #d7e5f5;box-shadow:0 14px 40px rgba(19,57,105,.06)}.hero:after{background:#e8bd4c22}.hero-kicker{color:#986f16}.hero h2{color:#0c2f68}.hero h2 i{color:#0876d9}.hero p,.page-intro p{color:#647995}
+.primary{background:linear-gradient(105deg,#0c6fc9,#0b4c98);color:#fff;box-shadow:0 7px 18px rgba(10,91,174,.18)}.secondary{background:#fff6df!important;border:1px solid #e8ce83!important;color:#8d6514!important}
+.stat-card,.division-card,.panel,.agent-card,.approval-metric,.hq3d-scene-card,.hq3d-detail-card,.finance-card,.finance-panel,.report-card,.operation-card,.knowledge-card,.crm-stat,.crm-list,.crm-detail{background:#fff;border-color:#dce6f2;box-shadow:0 8px 25px rgba(17,55,105,.045)}
+.stat-card span,.stat-card small,.division-card small,.task-info small,.approval-mini small,.priority,.muted,.page-intro p{color:#71839b}.stat-card strong,.division-card b,.panel h3,.task-info b,.approval-mini b,.page-intro h2{color:#173965}
+.stat-icon,.division-icon{background:#edf5ff;color:#0873cf}.section-heading h3,.panel h3{color:#143568}.text-btn{color:#0969c1}.task-row,.approval-mini,.approval-row{border-color:#e5edf6}.task-bullet{background:#d7a42c}
+.status.pending{background:#fff5d9;color:#92680e}.status.progress{background:#e9f4ff;color:#1769ac}.status.done{background:#e8f7ef;color:#08794d}.approval-dot{background:#d7a42a}
+.searchbar,.searchbar input,.approval-search,.task-form input,.task-form select,.agent-search input,.finance-input,.finance-select,.crm-search input{background:#fff;color:#173965;border-color:#d7e4f2}
+.agent-card h3,.agent-card b,.agent-role{color:#173966}.agent-card p,.approval-detail small{color:#7186a2}.agent-icon,.approval-symbol{background:#edf5ff;color:#0c71ca}
+.tag,.agent-card .tag{color:#996e16;border-color:#ead7a0;background:#fff9e9}.capabilities span,.shared-grid div{background:#f2f7ff;color:#416186;border:1px solid #e1eaf5}.shared-grid svg{color:#0c73cb}.approval-line{color:#a47a1c}
+.create-task .task-form input,.create-task .task-form select{background:#fff;color:#183c70;border-color:#d7e4f2}.notice{background:#eef8ff;border-color:#c8dff2;color:#155a92}.notice p{color:#607a96}
+.approval-actions button{border-color:#b7dfcc;background:#e9f8f0;color:#08754d}.approval-actions button+button{border-color:#e9c4bc;background:#fff0ed;color:#a64b3b}
+footer{border-color:#dce6f2;color:#6e829b}footer span{color:#9a741e}.toast{background:#0b326e;border:1px solid #e3bd50;color:#fff;box-shadow:0 10px 30px rgba(12,44,90,.18)}.toast-dot{background:#f0bf3e}
+.hq3d-scene-card,.hq3d-detail-card{background:#fff;border-color:#dce6f2}.hq3d-scene-heading h3,.hq3d-detail-card h3{color:#173967}.hq3d-scene-heading p,.hq3d-detail-card>p{color:#657d99}.hq3d-mode{color:#986e14;border-color:#e7d6a6;background:#fff8e7}
+.hq3d-canvas{background:radial-gradient(ellipse at 50% 42%,#d8eaff,#edf5ff 72%);border-color:#cfdeef}.hq3d-hint{color:#526e92}.hq3d-floor-label{background:#fff;color:#153968;border-color:#bed2e9;box-shadow:0 5px 18px #315b831a}.hq3d-floor-label b{color:#0a70c8}.hq3d-floor-label small{color:#7488a0}.hq3d-floor-label.selected{background:#fff6df;border-color:#d6a22b;color:#153968}
+.hq3d-floor-selector button{background:#f2f7ff;border-color:#d9e5f3;color:#4b6689}.hq3d-floor-selector button b{color:#0d69bd}.hq3d-floor-selector button.active{background:#eaf4ff;border-color:#0b70c9;color:#123e78}.hq3d-division{background:#f2f7ff;color:#34567e}
+.hq3d-agent b{color:#193d6e}.hq3d-agent small{color:#7488a0}.hq3d-blueprint{color:#946b13;background:#fff5d8;border-color:#e6cf8d}.hq3d-note{background:#fff8e7;border-color:#ead59c;color:#8a691d}
+.approval-safety-banner{background:linear-gradient(110deg,#eef8ff,#fff8e8);border-color:#d8e3ed;color:#0c6ebd}.approval-safety-banner b{color:#163b6e}.approval-safety-banner p{color:#667d98}
+.approval-metric{background:#fff;border-color:#dce6f2}.approval-metric span,.approval-metric small{color:#71839a}.approval-metric strong{color:#183965}.approval-search,.approval-field input,.approval-field textarea,.approval-field select{background:#fff;color:#193b6d;border-color:#d7e3f0}
+.approval-filters{border-color:#e0e9f3}.approval-filters button{color:#607895}.approval-filters button.active{border-color:#e4ca82;background:#fff6df;color:#865e0d}
+.crm-page{color:#193a6b}.crm-stat{background:linear-gradient(145deg,#fff,#f2f7ff);border-color:#dce6f2}.crm-stat span,.crm-stat small{color:#71859e}.crm-stat strong{color:#153869}.crm-toolbar,.crm-list,.crm-detail{background:#fff;border-color:#dce6f2}
+.crm-search{color:#2f5f94}.crm-search input{background:transparent!important;color:#183a6d!important}.crm-toolbar select,.crm-edit-grid select,.crm-note-label textarea,.crm-ai-prompt{background:#fff;color:#173968;border-color:#d6e3f1}
+.crm-list-item{background:#f7faff;color:#183a6b;border-color:#dce6f2}.crm-list-item:hover,.crm-list-item.selected{background:#edf5ff;border-color:#78a9dc}.crm-list-top>b,.crm-contact-grid b{color:#173a6c}.crm-company,.crm-list-meta,.crm-contact-grid small{color:#71839b}.crm-service{color:#0b65b8}.crm-snippet{color:#536b88}
+.crm-contact-grid>div,.crm-message-block{background:#f6f9fe;border-color:#dce6f2}.crm-message-block p{color:#385778}.crm-source-line{color:#71839b}.crm-edit-grid label,.crm-note-label{color:#4d688b}
+.crm-ai-box{background:linear-gradient(145deg,#eff7ff,#fff9e9);border-color:#d6e3f1}.crm-ai-head{color:#176cbb}.crm-ai-head h4{color:#173a69}.crm-ai-box>p,.crm-ai-footnote{color:#5f7694}.crm-ai-prompt{background:#fff}
+.crm-error{background:#fff0ed;color:#9c4336;border-color:#ebc6bf}.crm-success{background:#eaf8f0;color:#146d4b;border-color:#b9e1ca}
+.finance-summary-card,.finance-ledger-panel,.finance-form-panel,.finance-filter-panel,.finance-table-wrap,.finance-modal,.finance-void-modal{background:#fff!important;border-color:#dce6f2!important;color:#183a6c}
+.finance-page,.finance-page h2,.finance-page h3,.finance-page strong,.finance-page label{color:#183a6c}.finance-page p,.finance-page small,.finance-page .muted{color:#70839c}
+.finance-page input,.finance-page select,.finance-page textarea{background:#fff!important;color:#173967!important;border-color:#d6e3f1!important}.finance-page th{background:#eff5fc;color:#526d90}.finance-page td{color:#294a72;border-color:#e6edf5}
+.finance-primary-button,.finance-page .primary{background:linear-gradient(105deg,#0b73cd,#0b4d98);color:#fff}.finance-secondary-button{background:#fff7e4;color:#90660f;border-color:#e6d29a}
+.finance-void-modal{background:#fff!important;border-color:#e2c7bd!important}.finance-void-modal>p{color:#6a7e97}.finance-message{background:#eff7ff;color:#315c87}
+@media(max-width:760px){.sidebar{background:#fff;border-right:1px solid #dce6f2}.topbar{background:rgba(255,255,255,.96)}.hero{background:linear-gradient(145deg,#fff,#eef6ff 78%,#fff8e8)}}
