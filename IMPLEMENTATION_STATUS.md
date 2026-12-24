@@ -228,7 +228,7 @@ Status: CRM privat, website intake, Sales Inbox Founder, dan otomasi 4G Sales AI
 - Formulir baru memicu satu analisis 4G Sales AI secara otomatis saat toggle Founder aktif. Founder juga tetap dapat menjalankan analisis ulang secara manual dari detail pelanggan. Tidak ada pesan eksternal, penawaran final, transaksi, pembayaran, atau publikasi otomatis.
 - Proteksi dasar aktif: validasi, consent, honeypot, batas payload 12 KB, idempotency berdasarkan UUID, dan rate limit 5 request per jaringan per 30 menit dengan HMAC hash alamat.
 - Build Check dan deployment GitHub Pages terakhir berhasil pada commit 7bc083a47ef0d9b5e7253cef8724bbe9a2961921; npm build dan Deno check dua Edge Function lulus.
-- Edge Function aktif: orchestrator v33 (JWT verification ON) dan public intake v5 (JWT verification OFF, validasi origin + payload di fungsi).
+- Edge Function aktif: orchestrator v33 (JWT verification ON) dan public intake v6 (JWT verification OFF, validasi origin + payload di fungsi).
 - Belum aktif: Turnstile CAPTCHA, email/WhatsApp Business outbound, payment gateway, dan client portal.
 - Submit form end-to-end dari browser publik dan respons AI pertama belum diuji. Ada satu inquiry pra-otomasi yang telah ada di CRM; tidak diubah atau dihitung sebagai hasil uji.
 
