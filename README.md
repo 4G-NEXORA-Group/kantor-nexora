@@ -17,9 +17,9 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 - Task Manager dan Approval Center.
 - Knowledge Base internal.
 - Executive Reports dan ekspor CSV.
-- Founder-only Sales Inbox untuk permintaan pelanggan dari website global, dengan CRM privat, status prospek, catatan tindak lanjut, dan analisis Sales AI manual.
+- Founder-only Sales Inbox untuk permintaan pelanggan dari website global, CRM privat, status prospek, catatan tindak lanjut, kontrol otomasi, dan analisis 4G Sales AI event-driven.
 - NEXORA Team Chat dengan tujuh kanal.
-- AI Orchestrator dan Operations Center untuk pekerjaan AI yang dijalankan secara manual.
+- AI Orchestrator dan Operations Center untuk tugas Founder, ditambah pemicu otomatis 4G Sales AI untuk permintaan pelanggan baru.
 
 ## Status backend terverifikasi
 
@@ -27,8 +27,8 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 - Satu profil Founder dengan role `founder`.
 - Dua puluh satu profil blueprint agen tersedia.
 - Tujuh kanal Team Chat tersedia.
-- Edge Function `nexora-agent-orchestrator` aktif, versi 2, dan JWT verification aktif.
-- AI Runtime masih nonaktif; semua agen masih dinonaktifkan.
+- Edge Function `nexora-agent-orchestrator` aktif versi 32 dengan JWT verification tetap aktif; `nexora-public-intake` aktif versi 4.
+- AI Runtime aktif dengan `require_founder_approval = true`; 21 agen tercatat diizinkan. Maksimal 3 agen per proses.
 - Kebijakan `require_founder_approval` tetap aktif dan maksimal tiga agen dapat dipilih per proses.
 - Build frontend dan deployment GitHub Pages terakhir lulus.
 
@@ -40,7 +40,7 @@ Koneksi provider AI belum dinyatakan siap sampai secrets disimpan di Supabase da
 
 ## Batasan yang masih berlaku
 
-Aplikasi belum berjalan sebagai kantor otonom 24/7. Pekerjaan AI diproses saat Founder memulai job. Scheduler/worker always-on, WhatsApp, pengiriman email eksternal, pembayaran, publikasi, integrasi layanan klien, dan persistent AI memory belum diaktifkan.
+Aplikasi belum menjadi kantor otonom yang terus-menerus mengerjakan semua jenis pekerjaan 24/7. Otomasi yang aktif saat ini berbasis peristiwa: satu 4G Sales AI menganalisis formulir pelanggan baru saat fitur diaktifkan. Pekerjaan umum lainnya tetap dimulai oleh Founder. WhatsApp/email eksternal, pembayaran, publikasi, Client Portal, dan persistent AI memory belum aktif.
 
 Agen pada versi ini hanya menghasilkan teks untuk analisis, rekomendasi, dan draft internal. Mereka tidak memiliki tools untuk melakukan transaksi, menerbitkan konten, mengirim pesan keluar, atau mengubah sistem produksi.
 
@@ -80,10 +80,12 @@ npm run preview
 - Website global: https://4g-nexora-group.github.io/kantor-nexora/global-site/
 - Form kontak memanggil Edge Function nexora-public-intake; permintaan disimpan ke CRM privat.
 - Tabel CRM: crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. Data kontak dan pesan asli disimpan terpisah dari ringkasan tersamarkan untuk AI.
-- Sales Inbox hanya ditampilkan pada sesi Founder. Permintaan baru menghasilkan notifikasi internal pada kanal Commercial & Sales.
-- Tombol 4G Sales AI hanya berjalan setelah Founder meninjau prompt dan menekan tombol secara manual. Tidak ada pesan keluar, harga final, pembayaran, atau transaksi otomatis.
+- Sales Inbox hanya ditampilkan pada sesi Founder. Pengaturan `agent_automation_settings` mengaktifkan/mematikan otomatisasi dan membatasi hingga 5 analisis per jam.
+- Formulir pelanggan baru secara otomatis memicu satu 4G Sales AI dengan konteks yang disamarkan. Hasil masuk ke kanal Commercial & Sales, status CRM diperbarui, dan Founder menerima notifikasi internal.
+- Analisis manual tetap tersedia. Tidak ada pesan keluar, harga final, pembayaran, atau transaksi otomatis.
 - Perlindungan dasar: allowlist origin website, validasi input, honeypot, request UUID/idempotency, payload maksimum 12 KB, dan batas 5 request per jaringan per 30 menit (HMAC hash alamat jaringan).
-- Turnstile CAPTCHA belum dikonfigurasi. Uji pengiriman form dengan data pelanggan nyata belum dijalankan; jangan memasukkan data demo pada CRM produksi.
+- Turnstile CAPTCHA belum dikonfigurasi. Submit form publik dan pemrosesan AI nyata belum diuji end-to-end; ada satu inquiry yang telah ada sebelumnya dan tidak disentuh oleh perubahan ini.
 - Migrasi SQL sumber: 014_crm_public_intake_and_sales_inbox.sql.
 - Edge Function sumber: supabase/functions/nexora-public-intake/index.ts.
 - Rencana dan batasan lengkap: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
+- WhatsApp: tautan undangan grup pribadi tidak dapat dipakai langsung untuk memasukkan bot. Groups API Meta memerlukan OBA dan grup yang dibuat lewat API; lihat [persyaratan resmi Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
