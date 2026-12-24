@@ -232,3 +232,24 @@ Status: lapisan backend dan antarmuka awal sudah diterapkan.
 - Submit form end-to-end dari browser publik belum diuji. Tidak ada record pelanggan contoh yang ditanam di database produksi.
 
 Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
+
+## 16. Event-driven CRM Sales AI automation — 24 Desember 2026
+
+- Migration `20261224103000_crm_sales_ai_event_automation` applied successfully.
+- CRM now records AI status, run ID, attempts, error message, request time, and completion time.
+- Founder-only `agent_automation_settings` controls whether 4G Sales AI runs when a new customer inquiry arrives. Current state: enabled; maximum five automatic analyses per hour.
+- `nexora-public-intake` v4 saves the customer inquiry, then dispatches only the inquiry ID to the server-side Orchestrator. The Orchestrator reads only redacted fields; customer contacts and raw message are never included in the model request.
+- `nexora-agent-orchestrator` v32 accepts this internal path only when the bearer token equals the server-only Supabase service-role JWT. JWT verification remains enabled. Normal Founder requests still require a valid Founder session.
+- Automatic processing is limited to the single enabled `sales` agent in the `commercial` channel. Max one attempt per inquiry (two total maximum guard), with hourly rate limit 5. The existing general runtime maximum remains 3 agents/run and Founder approval remains true.
+- Result status is written to CRM and creates a Founder notification; the AI only drafts internal analysis. It does not email or WhatsApp customers, send a quote, publish, or transact.
+- Database checks: automation table RLS active; anon cannot read automation settings, CRM inquiries, or CRM contacts; Founder authenticated access remains governed by RLS. There is one pre-existing CRM inquiry; this implementation did not modify it or create demo inquiry data.
+- React/Vite build and Deno type-check succeeded at commit `23e2094f1608ab08782401eb83351d432a19c5bd`; GitHub Pages deployment succeeded; the two Edge Functions were deployed successfully.
+- A real public form submission and resulting AI run have not yet been confirmed. The build validates the code, but this is not a complete live end-to-end test.
+- Remaining: Turnstile CAPTCHA, Gmail/WhatsApp outbound, Client Portal, and a production end-to-end test from a Founder-approved test submission.
+
+## 17. WhatsApp group integration — official API limitations
+
+- The provided invite URL points to a pre-existing user-created WhatsApp group. It cannot be adopted by the WhatsApp Business Groups API.
+- Meta's Groups API requires an Official Business Account and a WhatsApp Cloud API business number; groups are created through the API and invite links are sent to participants. See [Meta Groups API setup](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
+- No WhatsApp Business number, OBA status, Meta app, access token, or webhook has been connected. No unofficial QR/session automation has been installed.
+- Supported future route: official 1:1 WhatsApp Cloud API conversation, or an API-created group if the business meets Meta eligibility. Existing personal group integration remains blocked.
