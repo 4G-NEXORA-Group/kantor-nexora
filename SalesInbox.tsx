@@ -174,17 +174,20 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
       return;
     }
     void refresh(false);
-    void client.from("agent_automation_settings")
-      .select("auto_sales_on_new_inquiry,max_sales_ai_per_hour")
-      .eq("id", true).maybeSingle()
-      .then(({ data, error: settingsError }) => {
+    void (async () => {
+      try {
+        const { data, error: settingsError } = await client.from("agent_automation_settings")
+          .select("auto_sales_on_new_inquiry,max_sales_ai_per_hour")
+          .eq("id", true).maybeSingle();
         if (settingsError) setError("Pengaturan otomatisasi tidak dapat dibaca: " + settingsError.message);
         if (data) {
           setAutoSalesEnabled(data.auto_sales_on_new_inquiry === true);
           setAutoSalesLimit(Number(data.max_sales_ai_per_hour) || 5);
         }
-      })
-      .finally(() => setAutoSettingsLoading(false));
+      } finally {
+        setAutoSettingsLoading(false);
+      }
+    })();
     const channel = client
       .channel("founder-sales-inbox")
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_inquiries" }, () => {
