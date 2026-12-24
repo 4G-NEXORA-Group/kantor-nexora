@@ -84,7 +84,7 @@ npm run preview
 
 - Website global: https://4g-nexora-group.github.io/kantor-nexora/global-site/
 - Form kontak memanggil Edge Function nexora-public-intake; permintaan disimpan ke CRM privat.
-- Tabel CRM: crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. Data kontak dan pesan asli disimpan terpisah dari ringkasan tersamarkan untuk AI.
+- Tabel CRM: crm_inquiries, crm_inquiry_contacts, dan crm_intake_rate_limits. Data kontak dan pesan asli disimpan terpisah dari ringkasan tersamarkan untuk AI. Penyaringan juga mendeteksi pola NIK/KTP/NPWP, 16 digit, alamat berlabel, dan pola rekening/secret secara best-effort.
 - Sales Inbox hanya ditampilkan pada sesi Founder. Pengaturan `agent_automation_settings` mengaktifkan/mematikan otomatisasi dan membatasi hingga 5 analisis per jam.
 - Formulir pelanggan baru secara otomatis memicu satu 4G Sales AI dengan konteks yang disamarkan. Hasil masuk ke kanal Commercial & Sales, status CRM diperbarui, dan Founder menerima notifikasi internal.
 - Analisis manual tetap tersedia. Tidak ada pesan keluar, harga final, pembayaran, atau transaksi otomatis.
