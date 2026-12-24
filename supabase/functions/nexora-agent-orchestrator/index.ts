@@ -486,24 +486,37 @@ Deno.serve(async(req:Request)=>{
    if(!model)throw new Error(agent.name+" diarahkan ke "+baseProvider.label+", tetapi Model ID belum diatur pada Agent Control Center atau Edge Function Secrets.");
    return {agent_id:agent.id,agent_name:agent.name,provider_id:providerId,provider_label:baseProvider.label,model};
   });
-  const prior=await db<Row[]>(url,service,service,"chat_messages?channel_id=eq."+encodeURIComponent(room)+"&select=sender_type,sender_name,content&order=created_at.desc&limit=8");
+  const prior=internalCall?[]:await db<Row[]>(url,service,service,"chat_messages?channel_id=eq."+encodeURIComponent(room)+"&select=sender_type,sender_name,content&order=created_at.desc&limit=8");
   const routingSummary=routing.map(item=>item.agent_name+"="+item.provider_id+"/"+item.model).join("; ");
   const runRows=await db<Row[]>(url,service,service,"agent_runs",{method:"POST",prefer:"return=representation",body:[{channel_id:room,requested_by:user.id,prompt,status:"running",provider_model:routingSummary.slice(0,500),started_at:new Date().toISOString()}]});
   const runId=runRows?.[0]?.id;if(!runId)throw new Error("Run record tidak dapat dibuat.");activeRun=runId;
-  const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
+  if(internalCall){
+   const systemMessage=await db<Row[]>(url,service,service,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"system",sender_id:null,sender_name:"CRM Automation",content:"Permintaan pelanggan baru diterima. 4G Sales AI sedang menyiapkan analisis internal dari ringkasan yang disamarkan. Tidak ada pesan eksternal yang dikirim."}]});
+   if(!systemMessage?.[0]?.id)throw new Error("Pesan status antrean CRM tidak berhasil disimpan.");
+   await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_run_id:runId}});
+  }else{
+   const founderMsg=await db<Row[]>(url,anon,token,"chat_messages",{method:"POST",prefer:"return=representation",body:[{channel_id:room,sender_type:"founder",sender_id:user.id,sender_name:profile.display_name||"Founder / CEO",content:prompt}]});
   if(!founderMsg?.[0]?.id)throw new Error("Pesan Founder tidak berhasil disimpan.");
+  }
   // Save the request first, then hand model work to a bounded Supabase background task.
   // The browser receives the run ID immediately and reads progress/results from the RLS-protected database.
   // @ts-ignore Supabase Edge Runtime exposes waitUntil.
   EdgeRuntime.waitUntil(processAgentRun({
    url,anon,token,service,founderId:user.id,founderEmail,
    founderName:profile.display_name||"Founder / CEO",room,prompt,context:(prior||[]).reverse(),
-   selected,providers:configs,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts
+   selected,providers:configs,defaultProviderId,runId,activeJob,activeRoom,activeTitle,attempts,inquiryId:internalCall?inquiryId:null
   }));
   return reply({ok:true,accepted:true,status:"running",run_id:runId,routing,outputs:[],failures:[],message:"Proses diterima. Setiap agen akan memakai provider dan model yang ditetapkan pada Agent Control Center."},202);
 
  }catch(e){
   const message=(e instanceof Error?e.message:"Orchestrator error.").slice(0,800);
+  if(inquiryId){
+   try{
+    await db(url,service,service,"crm_inquiries?id=eq."+encodeURIComponent(inquiryId),{method:"PATCH",prefer:"return=minimal",body:{ai_analysis_status:"failed",ai_error:message,ai_completed_at:new Date().toISOString()}});
+    const founders=await db<Row[]>(url,service,service,"profiles?role=eq.founder&select=id&limit=1");
+    if(founders?.[0]?.id)await db(url,service,service,"founder_notifications",{method:"POST",prefer:"return=minimal",body:[{recipient_id:founders[0].id,notification_type:"crm_sales_ai_failed",title:"Otomasi Sales AI gagal dimulai",body:message.slice(0,220),channel_id:"commercial"}]});
+   }catch(saveError){console.error("crm-auto-status-save",saveError instanceof Error?saveError.message:"save failed")}
+  }
   console.error("nexora-agent-orchestrator",JSON.stringify({mode:requestMode||"unknown",error:message}));
   if(requestMode==="health")return reply({ok:false,health_ok:false,health_error:message,runtime_enabled:false,default_provider:"gemini",provider_ready:false,configured_providers:[],configured_provider_keys:[],provider_models:{},gemini_api_key_present:null,require_founder_approval:true},200);
   if(requestMode==="test_provider"||requestMode==="test_gmail")return reply({ok:false,error:message},200);
