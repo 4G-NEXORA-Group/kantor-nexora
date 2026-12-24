@@ -611,3 +611,34 @@ footer{border-color:#dce6f2;color:#6e829b}footer span{color:#9a741e}.toast{backg
 .finance-primary-button,.finance-page .primary{background:linear-gradient(105deg,#0b73cd,#0b4d98);color:#fff}.finance-secondary-button{background:#fff7e4;color:#90660f;border-color:#e6d29a}
 .finance-void-modal{background:#fff!important;border-color:#e2c7bd!important}.finance-void-modal>p{color:#6a7e97}.finance-message{background:#eff7ff;color:#315c87}
 @media(max-width:760px){.sidebar{background:#fff;border-right:1px solid #dce6f2}.topbar{background:rgba(255,255,255,.96)}.hero{background:linear-gradient(145deg,#fff,#eef6ff 78%,#fff8e8)}}
+
+
+/* Founder controls for event-driven Sales AI */
+.crm-automation-control{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 17px;border:1px solid #d4e2f2;border-radius:13px;background:linear-gradient(115deg,#f1f7ff 0%,#fffdf5 100%)}
+.crm-automation-copy{min-width:0;flex:1}
+.crm-automation-heading{display:flex;align-items:center;gap:8px;color:#15396d;font-size:11px}
+.crm-automation-heading svg{color:#0b70c8}
+.crm-automation-heading b{font-size:12px}
+.crm-auto-pill{display:inline-flex;align-items:center;border-radius:20px;padding:4px 8px;font-size:8px;font-weight:800;letter-spacing:.6px}
+.crm-auto-pill.is-on{background:#e5f6ed;color:#08794d;border:1px solid #b9e4cd}
+.crm-auto-pill.is-off{background:#fff1e8;color:#9b5521;border:1px solid #ead0b7}
+.crm-automation-copy p{margin:7px 0 4px;color:#4d6789;font-size:10px;line-height:1.65}
+.crm-automation-copy small{color:#74869e;font-size:8px;line-height:1.5}
+.crm-auto-toggle{white-space:nowrap;flex-shrink:0}
+.crm-ai-status{display:inline-flex;align-items:center;align-self:start;border-radius:20px;padding:4px 7px;font-size:8px;font-weight:700;width:max-content;max-width:100%;overflow-wrap:anywhere;background:#edf3fa;color:#526a88}
+.crm-ai-status.ai-processing,.crm-ai-status.ai-queued{background:#fff5d9;color:#8f6815}
+.crm-ai-status.ai-completed{background:#e7f7ef;color:#08794d}
+.crm-ai-status.ai-failed{background:#fff0ed;color:#a14637}
+.crm-ai-status.ai-skipped{background:#f0f2f5;color:#718095}
+.crm-ai-status-detail{display:flex;gap:9px;align-items:flex-start;margin:12px 0;padding:10px 12px;border:1px solid #dbe6f2;border-radius:9px;background:#f6f9fe;color:#3c5c83;font-size:9px}
+.crm-ai-status-detail>svg{flex-shrink:0;margin-top:2px;color:#0d6bc0}
+.crm-ai-status-detail>span{display:grid;gap:4px;min-width:0}
+.crm-ai-status-detail b{font-size:9px;color:#183c70}
+.crm-ai-status-detail small{font-size:8px;color:#70839b;overflow-wrap:anywhere}
+.crm-ai-status-detail.ai-completed{background:#f0faf5;border-color:#cce9d8}
+.crm-ai-status-detail.ai-failed{background:#fff6f2;border-color:#ebd0c5}
+@media(max-width:600px){
+ .crm-automation-control{align-items:stretch;flex-direction:column;gap:12px;padding:12px}
+ .crm-auto-toggle{width:100%;justify-content:center}
+ .crm-automation-heading{flex-wrap:wrap}
+}
