@@ -163,7 +163,7 @@
           <div class="contact-item"><div class="ci">✉</div><div><b>Email</b><small><a href="mailto:info4ggroup@gmail.com">info4ggroup@gmail.com</a></small></div></div>
           <div class="contact-item"><div class="ci">◉</div><div><b>WhatsApp</b><small><a href="https://wa.me/6281377457857" target="_blank" rel="noopener">+62 813-7745-7857</a></small></div></div>
           <div class="contact-item"><div class="ci">⌖</div><div><b>Location</b><small>North Sumatra, Indonesia</small></div></div>
-          <div class="note">Pesan hanya akan dibuka sebagai draft WhatsApp setelah Anda menekan tombol Kirim. Situs ini tidak menyimpan data formulir ke database.</div>
+          <div class="note">Permintaan akan disimpan secara aman di CRM privat 4G NEXORA. Data kontak hanya dapat dibuka oleh Founder yang berwenang dan tidak otomatis dikirim ke AI.</div>
         </div>
         <form class="contact-form glass reveal" id="contactForm">
           <div class="field-grid">
@@ -175,8 +175,9 @@
             <div class="field"><label for="contactBudget">Kisaran budget (opsional)</label><select id="contactBudget"><option value="Belum ditentukan">Belum ditentukan</option><option>Di bawah Rp 5 juta</option><option>Rp 5–15 juta</option><option>Rp 15–50 juta</option><option>Rp 50–100 juta</option><option>Di atas Rp 100 juta</option></select></div>
             <div class="field full"><label for="contactMessage">Ceritakan kebutuhan Anda *</label><textarea id="contactMessage" required maxlength="1500" placeholder="Tujuan, masalah yang ingin diselesaikan, fitur yang dibutuhkan, atau target proyek..."></textarea></div>
           </div>
-          <label class="consent"><input id="contactConsent" type="checkbox" required><span>Saya setuju mengirim informasi yang saya masukkan melalui WhatsApp untuk keperluan tindak lanjut permintaan ini.</span></label>
-          <button class="btn btn-wa" type="submit">Siapkan Pesan WhatsApp ↗</button>
+          <div class="honeypot" aria-hidden="true"><label for="contactWebsite">Website</label><input id="contactWebsite" name="website" tabindex="-1" autocomplete="off"></div>
+          <label class="consent"><input id="contactConsent" type="checkbox" required><span>Saya setuju informasi ini disimpan untuk penanganan permintaan serta tindak lanjut tim 4G NEXORA. Data kontak hanya dapat diakses oleh Founder yang berwenang.</span></label>
+          <button class="btn btn-wa" id="contactSubmit" type="submit">Kirim Permintaan ke Tim 4G NEXORA ↗</button>
           <p class="muted" style="font-size:10px;margin:10px 0 0">Jangan masukkan password, API key, nomor rekening, atau data pribadi sensitif dalam formulir ini.</p>
         </form>
       </div>
@@ -203,6 +204,8 @@
 (function(){
   "use strict";
   var WA="6281377457857";
+  var NEXORA_PUBLIC_INTAKE_URL="https://lkeerywtxyeobdpaymuu.supabase.co/functions/v1/nexora-public-intake";
+  var NEXORA_PUBLIC_KEY="sb_publishable_nEXhKq9xVkUACkhN1yBZHQ_eM9XMLFh";
   var divisions=[
     {name:"4G Web Studio",tag:"Digital Presence",icon:"◫",desc:"Landing page, company profile, corporate website, SEO, hosting, dan domain.",services:["Website Development","Landing Page","Company Profile","Restaurant Website","Maintenance","SEO"]},
     {name:"4G Sales",tag:"Growth Engine",icon:"↗",desc:"CRM, lead generation, sales funnel, dan konsultasi bisnis.",services:["CRM","Lead Generation","Sales Funnel","Customer Management"]},
@@ -289,7 +292,50 @@
   el("makeBrief").addEventListener("click",makeBrief);
   el("copyBrief").addEventListener("click",function(){var text=el("briefText").textContent;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){toast("Brief berhasil disalin.")}).catch(function(){toast("Salin manual dari kotak brief.")})}else{toast("Salin manual dari kotak brief.")}});
   el("sendBrief").addEventListener("click",function(){var message=el("toolResult").dataset.message||"";if(message)window.open(wa(message),"_blank","noopener,noreferrer")});
-  el("contactForm").addEventListener("submit",function(e){e.preventDefault();if(!el("contactConsent").checked)return;var msg=["Halo 4G NEXORA Group, saya ingin berkonsultasi.","","Nama: "+el("contactName").value.trim(),"Bisnis: "+el("contactCompany").value.trim(),"Email: "+el("contactEmail").value.trim(),"WhatsApp: "+el("contactPhone").value.trim(),"Minat layanan: "+el("contactDivision").value,"Budget: "+el("contactBudget").value,"Kebutuhan: "+el("contactMessage").value.trim(),"","Mohon informasi langkah konsultasi berikutnya."].join("\n");window.open(wa(msg),"_blank","noopener,noreferrer")});
+  el("contactForm").addEventListener("submit",async function(e){
+    e.preventDefault();
+    var form=el("contactForm"),button=el("contactSubmit");
+    if(!form.reportValidity())return;
+    if(!el("contactConsent").checked){toast("Persetujuan privasi diperlukan sebelum mengirim.");return}
+    var requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)});
+    var payload={
+      request_id:requestId,
+      request_type:"service_inquiry",
+      contact_name:el("contactName").value.trim(),
+      company_name:el("contactCompany").value.trim(),
+      contact_email:el("contactEmail").value.trim(),
+      contact_phone:el("contactPhone").value.trim(),
+      service_interest:el("contactDivision").value,
+      budget_range:el("contactBudget").value,
+      message:el("contactMessage").value.trim(),
+      privacy_consent:true,
+      source_path:location.pathname+location.hash,
+      website:el("contactWebsite").value
+    };
+    var originalLabel=button.textContent;
+    button.disabled=true;button.textContent="Mengirim permintaan...";
+    try{
+      var response=await fetch(NEXORA_PUBLIC_INTAKE_URL,{
+        method:"POST",
+        headers:{"Content-Type":"application/json","apikey":NEXORA_PUBLIC_KEY},
+        body:JSON.stringify(payload),
+        mode:"cors",
+        cache:"no-store"
+      });
+      var result=await response.json().catch(function(){return{}});
+      if(!response.ok||result.ok!==true){
+        if(response.status===429)throw new Error("Terlalu banyak permintaan dari jaringan ini. Silakan coba lagi beberapa saat lagi.");
+        if(response.status===403)throw new Error("Formulir belum dapat diakses dari alamat situs ini. Hubungi tim melalui kanal resmi.");
+        throw new Error("Permintaan belum berhasil disimpan. Periksa koneksi lalu coba kembali.");
+      }
+      form.reset();
+      toast("Permintaan diterima. Kode: "+String(result.request_id||requestId).slice(0,8).toUpperCase()+". Tim kami akan meninjau.");
+    }catch(error){
+      toast(error&&error.message?error.message:"Permintaan gagal dikirim. Silakan coba kembali.");
+    }finally{
+      button.disabled=false;button.textContent=originalLabel;
+    }
+  });
   el("menuToggle").addEventListener("click",function(){var open=el("navBar").classList.toggle("nav-open");el("menuToggle").textContent=open?"✕":"☰"});
   Array.from(el("nav").querySelectorAll("a")).forEach(function(a){a.addEventListener("click",function(){el("navBar").classList.remove("nav-open");el("menuToggle").textContent="☰"})});
   window.addEventListener("scroll",function(){el("header").classList.toggle("scrolled",window.scrollY>20)},{passive:true});
