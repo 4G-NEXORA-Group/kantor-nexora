@@ -34,9 +34,14 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 
 Lihat [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) untuk status teknis dan batasan terkini.
 
-## Tahap berikutnya
+## Status otomasi AI
 
-Koneksi provider AI belum dinyatakan siap sampai secrets disimpan di Supabase dan health check berhasil. Ikuti [AI_PROVIDER_SETUP.md](./AI_PROVIDER_SETUP.md). Runtime tetap nonaktif sampai Founder menyetujui pilot terbatas.
+- Permintaan formulir baru secara event-driven memicu satu 4G Sales AI, jika toggle otomatisasi Founder aktif.
+- Hanya konteks CRM yang disamarkan dikirim ke model; data kontak tidak masuk prompt.
+- Batas otomatisasi awal: 5 analisis per jam. Hasil masuk kanal Commercial & Sales, memperbarui status CRM, dan membuat notifikasi Founder.
+- Analisis ulang manual dari Sales Inbox ikut dikaitkan dengan status inquiry.
+- Otomasi tidak mengirim email/WhatsApp, membuat penawaran final, menerima pembayaran, atau mempublikasikan konten.
+- Uji submit formulir publik dengan hasil AI pertama masih perlu dikonfirmasi secara langsung; build/type-check lulus bukan bukti runtime AI sudah menyelesaikan permintaan pertama.
 
 ## Batasan yang masih berlaku
 
