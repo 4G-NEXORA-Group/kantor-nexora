@@ -17,6 +17,11 @@ type Inquiry = {
   reviewed_by: string | null;
   created_at: string;
   updated_at: string;
+  ai_analysis_status: string;
+  ai_run_id: string | null;
+  ai_error: string;
+  ai_attempts: number;
+  ai_completed_at: string | null;
 };
 type Contact = {
   inquiry_id: string;
@@ -45,6 +50,14 @@ const priorityLabels: Record<string, string> = {
 };
 const statuses = Object.entries(statusLabels);
 const priorities = Object.entries(priorityLabels);
+const aiStatusLabels: Record<string, string> = {
+  not_started: "Belum diproses",
+  queued: "Dalam antrean",
+  processing: "Sedang dianalisis",
+  completed: "Analisis selesai",
+  failed: "Perlu pemeriksaan",
+  skipped: "Otomasi nonaktif",
+};
 
 function dateLabel(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -87,6 +100,10 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
   const [aiPrompt, setAiPrompt] = useState("");
   const [runningAI, setRunningAI] = useState(false);
   const [runNotice, setRunNotice] = useState("");
+  const [autoSalesEnabled, setAutoSalesEnabled] = useState(true);
+  const [autoSalesLimit, setAutoSalesLimit] = useState(5);
+  const [autoSettingsLoading, setAutoSettingsLoading] = useState(true);
+  const [autoSettingsSaving, setAutoSettingsSaving] = useState(false);
 
   const client = supabase;
   const selected = useMemo(
@@ -122,7 +139,7 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
     try {
       const { data, error: inquiryError } = await client
         .from("crm_inquiries")
-        .select("id,request_type,service_interest,budget_range,message_redacted,source_path,status,priority,internal_note,privacy_consent_at,reviewed_at,reviewed_by,created_at,updated_at")
+        .select("id,request_type,service_interest,budget_range,message_redacted,source_path,status,priority,internal_note,privacy_consent_at,reviewed_at,reviewed_by,created_at,updated_at,ai_analysis_status,ai_run_id,ai_error,ai_attempts,ai_completed_at")
         .order("created_at", { ascending: false })
         .limit(250);
       if (inquiryError) throw inquiryError;
@@ -152,14 +169,33 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
   useEffect(() => {
     if (!client) {
       setLoading(false);
+      setAutoSettingsLoading(false);
       setError("Koneksi Supabase belum tersedia.");
       return;
     }
     void refresh(false);
+    void client.from("agent_automation_settings")
+      .select("auto_sales_on_new_inquiry,max_sales_ai_per_hour")
+      .eq("id", true).maybeSingle()
+      .then(({ data, error: settingsError }) => {
+        if (settingsError) setError("Pengaturan otomatisasi tidak dapat dibaca: " + settingsError.message);
+        if (data) {
+          setAutoSalesEnabled(data.auto_sales_on_new_inquiry === true);
+          setAutoSalesLimit(Number(data.max_sales_ai_per_hour) || 5);
+        }
+      })
+      .finally(() => setAutoSettingsLoading(false));
     const channel = client
       .channel("founder-sales-inbox")
       .on("postgres_changes", { event: "*", schema: "public", table: "crm_inquiries" }, () => {
         void refresh(false);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "agent_automation_settings" }, (event: any) => {
+        const row = event.new;
+        if (row) {
+          setAutoSalesEnabled(row.auto_sales_on_new_inquiry === true);
+          setAutoSalesLimit(Number(row.max_sales_ai_per_hour) || 5);
+        }
       })
       .subscribe();
     return () => { void client.removeChannel(channel); };
@@ -182,6 +218,27 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
     setPromptOpen(false);
     setRunNotice("");
   }, [selected?.id]);
+
+  async function toggleAutoSales() {
+    if (!client || !founderId || autoSettingsSaving || autoSettingsLoading) return;
+    setAutoSettingsSaving(true);
+    setError("");
+    try {
+      const nextValue = !autoSalesEnabled;
+      const { error: updateError } = await client.from("agent_automation_settings")
+        .update({ auto_sales_on_new_inquiry: nextValue, updated_by: founderId, updated_at: new Date().toISOString() })
+        .eq("id", true);
+      if (updateError) throw updateError;
+      setAutoSalesEnabled(nextValue);
+      setRunNotice(nextValue
+        ? "Otomasi aktif. Permintaan baru akan dianalisis 4G Sales AI secara internal."
+        : "Otomasi dinonaktifkan. Permintaan baru tetap masuk ke CRM, tetapi AI tidak berjalan otomatis.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Pengaturan otomatisasi gagal disimpan.");
+    } finally {
+      setAutoSettingsSaving(false);
+    }
+  }
 
   async function saveLead() {
     if (!client || !selected || !founderId) return;
@@ -272,6 +329,19 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
         <div className="crm-stat"><span>Prospek aktif</span><strong>{counts.qualified}</strong><small>layak / draft penawaran</small></div>
       </div>
 
+      <section className="crm-automation-control panel">
+        <div className="crm-automation-copy">
+          <div className="crm-automation-heading"><Bot size={17}/><b>Otomasi 4G Sales AI</b><span className={"crm-auto-pill " + (autoSalesEnabled ? "is-on" : "is-off")}>{autoSalesEnabled ? "AKTIF" : "NONAKTIF"}</span></div>
+          <p>{autoSalesEnabled
+            ? "Setiap permintaan pelanggan baru otomatis dianalisis satu kali oleh 4G Sales AI menggunakan ringkasan tersamarkan. Hasil hanya draft internal."
+            : "Permintaan pelanggan tetap tersimpan di CRM, tetapi analisis otomatis ditahan sampai Founder mengaktifkannya kembali."}</p>
+          <small>Batas perlindungan: maksimal {autoSalesLimit} analisis otomatis per jam. Tidak ada pesan WhatsApp/email, penawaran final, atau transaksi otomatis.</small>
+        </div>
+        <button className={autoSalesEnabled ? "secondary crm-auto-toggle" : "primary crm-auto-toggle"} onClick={() => void toggleAutoSales()} disabled={autoSettingsLoading || autoSettingsSaving}>
+          <ShieldCheck size={15}/>{autoSettingsLoading ? "Memuat..." : autoSettingsSaving ? "Menyimpan..." : autoSalesEnabled ? "Matikan otomasi" : "Aktifkan otomasi"}
+        </button>
+      </section>
+
       <div className="crm-toolbar panel">
         <div className="crm-search">
           <Inbox size={17} />
@@ -305,6 +375,7 @@ export default function SalesInbox({ founderId }: { founderId?: string }) {
                   </div>
                   <span className="crm-company">{row.contact?.company_name || "Nama bisnis belum diberikan"}</span>
                   <span className="crm-service">{row.service_interest}</span>
+                  <span className={"crm-ai-status ai-" + (row.ai_analysis_status || "not_started")}>{aiStatusLabels[row.ai_analysis_status] || "Status AI belum tersedia"}</span>
                   <span className="crm-snippet">{row.message_redacted}</span>
                   <span className="crm-list-meta">{dateLabel(row.created_at)} · Prioritas {priorityLabels[row.priority] || row.priority}</span>
                 </button>
