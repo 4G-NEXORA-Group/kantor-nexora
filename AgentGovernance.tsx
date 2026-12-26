@@ -108,8 +108,8 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   async function restrictToApprovedPilot(){
     if(demoMode||!supabase||saving||loading)return;
-    const pilotIds=[...APPROVED_PILOT_AGENT_IDS];
-    const extras=allAgents.filter(agent=>!pilotIds.includes(agent.id)&&configs[agent.id]?.runtime_enabled===true);
+    const pilotIds=new Set<string>(APPROVED_PILOT_AGENT_IDS);
+    const extras=allAgents.filter(agent=>!pilotIds.has(agent.id)&&configs[agent.id]?.runtime_enabled===true);
     if(extras.length===0){
       setNotice("Tidak ada izin agen di luar pilot yang perlu dicabut.");
       return;
