@@ -37,6 +37,7 @@ const allAgents: Agent[] = [
   }))
 ];
 const STORAGE_KEY="4g-nexora-agent-governance-v1";
+const APPROVED_PILOT_AGENT_IDS=["web","media","sales"] as const;
 const providerAssignments:Record<string,{provider_id:string;provider_model:string}>=Object.fromEntries(
   allAgents.map(agent=>[agent.id,{provider_id:"gemini",provider_model:"gemini-3.5-flash-lite"}])
 );
@@ -69,6 +70,8 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   const current=configs[selected.id]??defaultConfig(selected);
   const configuredCount=Object.values(configs).filter(c=>c.configuration_status==="prepared").length;
   const enabledCount=Object.values(configs).filter(c=>c.runtime_enabled===true).length;
+  const pilotEnabledCount=APPROVED_PILOT_AGENT_IDS.filter(id=>configs[id]?.runtime_enabled===true).length;
+  const outsidePilotEnabledCount=allAgents.filter(agent=>!APPROVED_PILOT_AGENT_IDS.includes(agent.id as typeof APPROVED_PILOT_AGENT_IDS[number])&&configs[agent.id]?.runtime_enabled===true).length;
   const filtered=useMemo(()=>allAgents.filter(a=>(a.name+" "+a.division+" "+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
   useEffect(()=>{
     let active=true;
@@ -105,7 +108,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   async function restrictToApprovedPilot(){
     if(demoMode||!supabase||saving||loading)return;
-    const pilotIds=["web","media","sales"];
+    const pilotIds=[...APPROVED_PILOT_AGENT_IDS];
     const extras=allAgents.filter(agent=>!pilotIds.includes(agent.id)&&configs[agent.id]?.runtime_enabled===true);
     if(extras.length===0){
       setNotice("Tidak ada izin agen di luar pilot yang perlu dicabut.");
@@ -168,7 +171,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   return <div className="feature-page">
     <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
-    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{enabledCount>3?<button type="button" className="phase-one-activate" onClick={()=>void restrictToApprovedPilot()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Batasi ke 3 Agent Pilot"}</button>:<span className="phase-one-active">{enabledCount===3?"3/21 AGENT PILOT DIIZINKAN":enabledCount+"/21 AGEN DIIZINKAN"}</span>}</div>
+    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{outsidePilotEnabledCount>0?<button type="button" className="phase-one-activate" onClick={()=>void restrictToApprovedPilot()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Batasi ke 3 Agent Pilot"}</button>:<span className="phase-one-active">{pilotEnabledCount+"/3 PILOT AGENTS DIIZINKAN · "+outsidePilotEnabledCount+" DI LUAR PILOT"}</span>}</div>
     <div className="phase-one-data-policy"><ShieldCheck size={16}/><span>Perlindungan data Free Tier: jangan masukkan data pribadi pelanggan, rekam medis, nomor identitas/rekening, password, API key, atau dokumen rahasia. Anonimkan dahulu sebelum tugas dikirim ke Gemini.</span></div>
     <div className="governance-layout">
       <section className="panel governance-directory">
