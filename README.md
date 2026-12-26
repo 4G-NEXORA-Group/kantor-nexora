@@ -93,3 +93,8 @@ npm run preview
 - Edge Function orchestrator: `supabase/functions/nexora-agent-orchestrator/index.ts`.
 - Rencana dan batasan lengkap: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - WhatsApp: tautan undangan grup pribadi tidak dapat dipakai langsung untuk memasukkan bot. Groups API Meta memerlukan OBA dan grup yang dibuat lewat API; lihat [persyaratan resmi Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups/get-started).
+
+
+## Claude + Ruflo — evaluasi dan pilot aman
+
+Panduan terbaru terkait Claude Free/Pro, Ruflo v3.88.1, security advisories, ruOS free desktop, serta cara menjalankan pilot read-only tanpa mengubah production HQ: [RUFLO_CLAUDE_INTEGRATION_ASSESSMENT.md](./RUFLO_CLAUDE_INTEGRATION_ASSESSMENT.md).
