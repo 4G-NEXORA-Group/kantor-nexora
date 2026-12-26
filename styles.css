@@ -642,3 +642,17 @@ footer{border-color:#dce6f2;color:#6e829b}footer span{color:#9a741e}.toast{backg
  .crm-auto-toggle{width:100%;justify-content:center}
  .crm-automation-heading{flex-wrap:wrap}
 }
+
+
+/* Founder HQ UX hardening: scroll chat history inside its own panel. */
+.chat-main{height:100%;min-height:0;overflow:hidden}
+.chat-message-area{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.chat-composer-wrap{flex:0 0 auto}
+.chat-rooms{min-height:0;overflow:hidden}
+.chat-room-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-members{min-height:0;overflow:hidden}
+.chat-member-list{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){
+  .chat-app{height:calc(100dvh - 226px - env(safe-area-inset-bottom));min-height:340px}
+  .chat-message-area{padding-bottom:18px}
+}
