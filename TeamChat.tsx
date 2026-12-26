@@ -27,7 +27,7 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
  const [loading,setLoading]=useState(true),[sending,setSending]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[showMembers,setShowMembers]=useState(false);
  const [pilotStatuses,setPilotStatuses]=useState<Record<string,"tested"|"ready"|"blueprint">>({});
  const [runtimeActive,setRuntimeActive]=useState(false);
- const endRef=useRef<HTMLDivElement|null>(null);
+ const messageAreaRef=useRef<HTMLDivElement|null>(null);
  const room=useMemo(()=>rooms.find(r=>r.id===roomId)??rooms[0],[roomId]);
  const members=useMemo(()=>room.members.filter(name=>name!=="Founder / CEO"),[room]);
  useEffect(()=>{
@@ -68,7 +68,7 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
   void loadPilotStatus();
   return()=>{active=false};
  },[demoMode]);
- useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth",block:"end"})},[messages,roomId]);
+ useEffect(()=>{const area=messageAreaRef.current;if(!area)return;area.scrollTo({top:area.scrollHeight,behavior:"smooth"});},[messages,roomId]);
  async function send(){
   const content=draft.trim();if(!content||sending)return;
   if(content.length>4000){setError("Pesan maksimal 4.000 karakter.");return}
@@ -100,14 +100,14 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
    </aside>
    <section className="chat-main">
     <header className="chat-header"><div className="chat-header-avatar"><Users size={18}/></div><div className="chat-header-copy"><b>{room.name}</b><small>{room.description}</small></div><button className="chat-members-toggle" onClick={()=>setShowMembers(v=>!v)}><Users size={15}/><span>{room.members.length}</span></button></header>
-    <div className="chat-message-area">
+    <div className="chat-message-area" ref={messageAreaRef}>
      <div className="chat-room-welcome"><span className="chat-welcome-icon"><MessageCircle size={19}/></span><b>{room.name}</b><p>{room.description}</p><small>Ruang privat internal · {room.members.length} profil anggota</small></div>
      {loading&&<p className="chat-state">Memuat percakapan...</p>}{error&&<p className="chat-error">{error}</p>}
      {!loading&&messages.length===0&&!error&&<div className="chat-empty"><MessageCircle size={24}/><b>Belum ada pesan di ruang ini</b><span>Kirim pesan pertama untuk memulai diskusi dengan tim.</span></div>}
      {groups.map(group=><div className="chat-day-group" key={group.day}><div className="chat-day-divider"><span>{dayLabel(group.messages[0].created_at)}</span></div>
       {group.messages.map(message=>{const own=message.sender_type==="founder"&&(demoMode||message.sender_id===founderId);const agent=message.sender_type==="agent";return <div className={own?"chat-message-row own":"chat-message-row"} key={message.id}>{!own&&<span className={agent?"chat-message-avatar agent":"chat-message-avatar"}>{agent?<Bot size={15}/>:<Users size={14}/>}</span>}<article className={own?"chat-bubble own":"chat-bubble"}><div className="chat-bubble-meta"><b>{message.sender_name}</b>{agent&&<span>AGENT</span>}{message.sender_type==="system"&&<span>SYSTEM</span>}</div><p>{message.content}</p><small>{timeLabel(message.created_at)} {own&&<CheckCheck size={12}/>}</small></article></div>})}
      </div>)}
-     <div ref={endRef}/>
+     
     </div>
     <div className="chat-composer-wrap">{notice&&<div className="chat-notice">{notice}</div>}<div className="chat-composer"><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={keyDown} placeholder={"Kirim pesan ke "+room.name+"..."} rows={2} maxLength={4000} disabled={sending||loading}/><div className="chat-composer-footer"><span>Enter untuk kirim · Shift + Enter untuk baris baru · {draft.length}/4000</span><button onClick={()=>void send()} disabled={!draft.trim()||sending||loading}><Send size={15}/>{sending?"Mengirim...":"Kirim"}</button></div></div><div className="chat-runtime-note"><CircleHelp size={13}/><span>{demoMode?"Mode demo: pesan hanya tersimpan di browser ini.":runtimeActive?"AI Runtime aktif untuk agen pilot yang diizinkan. Pesan di Team Chat hanya disimpan sebagai percakapan; jalankan instruksi melalui 4G AI Orchestrator. Diskusi otomatis antaragen belum diaktifkan.":"AI Runtime belum aktif. Pesan di Team Chat hanya disimpan dan tidak otomatis menjalankan agen."}</span></div></div>
    </section>
