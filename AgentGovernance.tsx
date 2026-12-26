@@ -103,54 +103,45 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
     setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),[field]:value}}));
     setNotice("");
   }
-  async function activateAllAgents(){
-    if(demoMode||!supabase){
-      setError("Masuk menggunakan akun Founder pada aplikasi live untuk mengaktifkan seluruh agen.");
+  async function restrictToApprovedPilot(){
+    if(demoMode||!supabase||saving||loading)return;
+    const pilotIds=["web","media","sales"];
+    const extras=allAgents.filter(agent=>!pilotIds.includes(agent.id)&&configs[agent.id]?.runtime_enabled===true);
+    if(extras.length===0){
+      setNotice("Tidak ada izin agen di luar pilot yang perlu dicabut.");
       return;
     }
-    setSaving(true);setError("");setNotice("");setActivationProgress("Memeriksa koneksi Gemini Free Tier...");
-    let activated=0;
+    const confirmed=window.confirm(
+      "Cabut izin "+extras.length+" agen di luar pilot? Hanya 4G Web Studio AI, 4G Media Studio AI, dan 4G Sales AI yang akan tetap diizinkan. AI Runtime global dan persetujuan Founder tidak diubah."
+    );
+    if(!confirmed)return;
+    setSaving(true);setError("");setNotice("");
+    setActivationProgress("Menyiapkan pencabutan izin agen di luar pilot...");
+    let revoked=0;
     try{
-      const health=await supabase.functions.invoke("nexora-agent-orchestrator",{body:{mode:"health"}});
-      const available=Array.isArray(health.data?.configured_providers)?health.data.configured_providers as string[]:[];
-      if(health.error||!available.includes("gemini")){
-        throw new Error("Google Gemini belum terkonfigurasi pada server. Tidak ada agen yang diaktifkan. Periksa AI Orchestrator dan secret Gemini.");
-      }
-      for(const agent of allAgents){
-        const base=configs[agent.id]??defaultConfig(agent);
-        const privacyGuardrail="Jangan meminta, menyimpan, atau mengirim password, API key, kunci privat, data kesehatan, nomor identitas/rekening, atau data pribadi pelanggan yang dapat mengidentifikasi. Minta Founder menganonimkan data sebelum diproses melalui Gemini Free Tier.";
-        const saved:AgentConfig={
-          ...base,
-          provider_id:"gemini",
-          provider_model:"gemini-3.5-flash-lite",
-          restricted_actions:[base.restricted_actions,privacyGuardrail].filter(Boolean).join(" "),
-          operating_notes:[base.operating_notes,privacyGuardrail].filter(Boolean).join(" "),
-          configuration_status:"prepared",
-          approval_mode:"founder_approval_required",
-          runtime_enabled:true
-        };
-        const {error:activationError}=await supabase
+      for(const agent of extras){
+        const current=configs[agent.id]??defaultConfig(agent);
+        const updated:AgentConfig={...current,runtime_enabled:false};
+        const {error:revokeError}=await supabase
           .from("agent_registry")
-          .update({configuration:saved,enabled:true})
-          .eq("id",agent.id);
-        if(activationError){
-          throw new Error(agent.name+": "+activationError.message);
-        }
-        activated++;
-        setConfigs(prev=>({...prev,[agent.id]:saved}));
-        setActivationProgress("Mengaktifkan "+activated+"/"+allAgents.length+" agen · "+agent.name);
+          .update({configuration:updated,enabled:false})
+          .eq("id",agent.id)
+          .eq("enabled",true);
+        if(revokeError)throw new Error(agent.name+": "+revokeError.message);
+        revoked++;
+        setConfigs(previous=>({...previous,[agent.id]:updated}));
+        setActivationProgress("Izin dicabut "+revoked+"/"+extras.length+" · "+agent.name);
       }
-      setNotice("Berhasil mengaktifkan seluruh "+activated+" agen. Semua menggunakan Gemini 3.5 Flash-Lite Free Tier. Maksimal 3 agen per proses; tindakan eksternal, pengeluaran, publikasi, dan keputusan sensitif tetap memerlukan persetujuan Founder.");
-      setActivationProgress("");
+      setNotice(
+        "Selesai. "+revoked+" izin agen di luar pilot telah dicabut. Web Studio AI, Media Studio AI, dan Sales AI tetap diizinkan. AI Runtime global tidak diubah."
+      );
     }catch(err){
-      const message=err instanceof Error?err.message:"Aktivasi seluruh agen gagal.";
-      if(activated>0){
-        setNotice(activated+"/"+allAgents.length+" agen sudah aktif. "+message+" Segarkan daftar untuk melanjutkan pemeriksaan.");
-      }else{
-        setError(message+" Pastikan Anda login dengan role Founder.");
-      }
-      setActivationProgress("");
+      const message=err instanceof Error?err.message:"Pencabutan izin tidak selesai.";
+      setError(revoked>0
+        ?revoked+" dari "+extras.length+" izin sudah dicabut. Sisa perubahan belum dilakukan. Segarkan halaman untuk memeriksa status terbaru. Detail: "+message
+        :message+" Pastikan Anda masuk dengan akun Founder.");
     }finally{
+      setActivationProgress("");
       setSaving(false);
     }
   }
@@ -177,7 +168,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   }
   return <div className="feature-page">
     <div className="page-intro"><span className="eyebrow">BUILD 04 · AGENT GOVERNANCE</span><h2>Agent Control Center</h2><p>Atur mandat, kemampuan yang diizinkan, batasan tindakan, serta persetujuan bagi 15 specialist agents dan 6 shared agents.</p></div>
-    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{enabledCount===allAgents.length?<span className="phase-one-active">21/21 AGEN AKTIF</span>:<button type="button" className="phase-one-activate" onClick={()=>void activateAllAgents()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Aktifkan Semua Agen · 21"}</button>}</div>
+    <div className="governance-banner"><ShieldCheck size={19}/><div><b>Approval-first governance aktif</b><span>{configuredCount}/21 konfigurasi dasar tersimpan · {enabledCount}/21 agen diizinkan untuk runtime. AI Runtime global tetap dikendalikan Founder.</span></div><strong>FOUNDER CONTROL</strong>{enabledCount>3?<button type="button" className="phase-one-activate" onClick={()=>void restrictToApprovedPilot()} disabled={saving||loading||demoMode}>{saving?"Memproses...":"Batasi ke 3 Agent Pilot"}</button>:<span className="phase-one-active">{enabledCount===3?"3/21 AGENT PILOT DIIZINKAN":enabledCount+"/21 AGEN DIIZINKAN"}</span>}</div>
     <div className="phase-one-data-policy"><ShieldCheck size={16}/><span>Perlindungan data Free Tier: jangan masukkan data pribadi pelanggan, rekam medis, nomor identitas/rekening, password, API key, atau dokumen rahasia. Anonimkan dahulu sebelum tugas dikirim ke Gemini.</span></div>
     <div className="governance-layout">
       <section className="panel governance-directory">
