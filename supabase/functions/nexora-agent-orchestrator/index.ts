@@ -62,7 +62,7 @@ function providerError(data:any,status:number){
 }
 
 function isProviderQuotaLimitError(message:string):boolean{
- return /\\bHTTP\\s*429\\b/i.test(message)&&/(quota|rate.?limit|resource.?exhausted|too many requests|exceeded)/i.test(message);
+ return /\bHTTP\s*429\b/i.test(message)&&/(quota|rate.?limit|resource.?exhausted|too many requests|exceeded)/i.test(message);
 }
 function providerQuotaGuidance(provider:ProviderId):string{
  if(provider==="gemini")return "Google Gemini terkena batas kuota/rate limit (HTTP 429). Tidak ada retry atau perpindahan provider otomatis. Periksa proyek dan model pada Google AI Studio Rate Limits sebelum mencoba lagi.";
