@@ -1,4 +1,4 @@
-const CACHE_NAME = '4g-nexora-founder-shell-v2';
+const CACHE_NAME = '4g-nexora-founder-shell-v3';
 const APP_SCOPE = self.registration.scope;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([APP_SCOPE, APP_SCOPE + 'manifest.webmanifest', APP_SCOPE + 'brand/4g-nexora-logo.jpg'])).then(() => self.skipWaiting()));

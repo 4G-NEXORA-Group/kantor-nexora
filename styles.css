@@ -656,3 +656,19 @@ footer{border-color:#dce6f2;color:#6e829b}footer span{color:#9a741e}.toast{backg
   .chat-app{height:calc(100dvh - 226px - env(safe-area-inset-bottom));min-height:340px}
   .chat-message-area{padding-bottom:18px}
 }
+
+ 
+/* Founder HQ: reliable page scrolling and horizontal swipe in Android / Capacitor. */
+html{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto}
+body{height:auto;min-height:100dvh;overflow-x:clip;overflow-y:visible;-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto;touch-action:pan-y pinch-zoom}
+#root{width:100%;height:auto;min-height:100dvh;overflow-x:clip;overflow-y:visible;display:flow-root}
+@media(max-width:760px){
+  .app-shell{display:block;width:100%;height:auto;min-height:100dvh;overflow-x:clip!important;overflow-y:visible!important}
+  .main{width:100%;height:auto;min-height:100dvh;max-height:none;overflow:visible!important}
+  .content{width:100%;height:auto;min-height:0;max-height:none;overflow:visible!important;touch-action:pan-y pinch-zoom;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .sidebar nav{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;scroll-snap-type:x proximity}
+  .sidebar nav .nav-item{flex:0 0 66px;min-width:66px;touch-action:manipulation}
+  .hq3d-floor-selector{max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+  .finance-table-wrap{max-width:100%;overflow-x:auto!important;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+  .chat-message-area,.chat-room-list,.chat-member-list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
