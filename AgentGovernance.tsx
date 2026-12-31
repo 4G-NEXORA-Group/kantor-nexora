@@ -72,6 +72,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
   const enabledCount=Object.values(configs).filter(c=>c.runtime_enabled===true).length;
   const pilotEnabledCount=APPROVED_PILOT_AGENT_IDS.filter(id=>configs[id]?.runtime_enabled===true).length;
   const outsidePilotEnabledCount=allAgents.filter(agent=>!APPROVED_PILOT_AGENT_IDS.includes(agent.id as typeof APPROVED_PILOT_AGENT_IDS[number])&&configs[agent.id]?.runtime_enabled===true).length;
+  const selectedIsApprovedPilot=APPROVED_PILOT_AGENT_IDS.includes(selected.id as typeof APPROVED_PILOT_AGENT_IDS[number]);
   const filtered=useMemo(()=>allAgents.filter(a=>(a.name+" "+a.division+" "+a.role).toLowerCase().includes(query.toLowerCase())),[query]);
   useEffect(()=>{
     let active=true;
@@ -149,8 +150,13 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
     }
   }
   async function save(){
-    setSaving(true);setError("");setNotice("");
+    setError("");setNotice("");
     const agentEnabled=current.runtime_enabled===true;
+    if(agentEnabled&&!selectedIsApprovedPilot){
+      setError("Agen ini belum termasuk tiga pilot yang disetujui Founder. Izin runtime tidak dapat diaktifkan pada fase ini.");
+      return;
+    }
+    setSaving(true);
     const saved:AgentConfig={...current,configuration_status:"prepared",approval_mode:"founder_approval_required",runtime_enabled:agentEnabled};
     try{
       if(demoMode){
@@ -191,7 +197,7 @@ export default function AgentGovernance({demoMode}:{demoMode:boolean}){
           <label className="feature-field"><span>Model ID untuk agen ini</span><input value={current.provider_model??""} onChange={e=>changeField("provider_model",e.target.value)} placeholder="Contoh: gemini-3.8-flash / gpt-6-luna"/></label>
           <p className="feature-footnote">Routing disimpan per agen. API key tetap hanya berada di Supabase Edge Function Secrets. Agen tidak akan berpindah ke provider lain otomatis.</p>
           <label className="feature-field"><span>Catatan operasional</span><textarea rows={2} value={current.operating_notes} onChange={e=>changeField("operating_notes",e.target.value)}/></label>
-          <div className="runtime-setting-row"><div><b>Izinkan agen dipanggil oleh AI Runtime</b><small>Aktifkan hanya untuk agen yang sudah siap. Runtime global masih memerlukan persetujuan terpisah dari Founder.</small></div><input type="checkbox" checked={current.runtime_enabled===true} onChange={e=>setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),runtime_enabled:e.target.checked}}))} disabled={saving||loading}/></div>
+          <div className="runtime-setting-row"><div><b>Izinkan agen dipanggil oleh AI Runtime</b><small>{selectedIsApprovedPilot?"Pilot yang disetujui: Web Studio AI, Media Studio AI, dan Sales AI. Runtime global tetap memerlukan persetujuan terpisah dari Founder.":"Agen blueprint di luar fase pilot. Pengaktifan runtime dikunci sampai Founder menyetujui perluasan pilot."}</small></div><input type="checkbox" checked={current.runtime_enabled===true} onChange={e=>setConfigs(prev=>({...prev,[selected.id]:{...(prev[selected.id]??defaultConfig(selected)),runtime_enabled:e.target.checked}}))} disabled={saving||loading||!selectedIsApprovedPilot}/></div>
           <div className="governance-policy"><CheckCircle2 size={16}/><span>Mode persetujuan: <b>Founder approval required</b>. Tindakan sensitif tetap memerlukan keputusan Founder.</span></div>
           <div className="feature-actions"><button className="primary" onClick={()=>void save()} disabled={saving||loading}><Save size={15}/>{saving?"Menyimpan...":"Simpan konfigurasi"}</button><span className="feature-footnote">{demoMode?"Tersimpan di browser ini":"Tersimpan ke agent_registry Supabase"}</span></div>
         </>}
