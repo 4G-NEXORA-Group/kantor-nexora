@@ -28,6 +28,8 @@ function idsOf(v:unknown,max:number){if(!Array.isArray(v)||v.length<1||v.length>
 type ProviderId = "gemini" | "openai" | "claude" | "perplexity" | "meta" | "openrouter";
 type ProviderConfig = { id:ProviderId; label:string; key:string; model:string; base:string };
 const providerIds:ProviderId[] = ["gemini","openai","claude","perplexity","meta","openrouter"];
+// Founder-approved phase-one pilot. Enforced server-side regardless of UI/database flags.
+const APPROVED_PILOT_AGENT_IDS = new Set<string>(["web","media","sales"]);
 function providerConfigs():Record<ProviderId,ProviderConfig>{
  const openRouterKey=env("OPENROUTER_API_KEY")||env("AI_PROVIDER_API_KEY");
  const openRouterBase=env("OPENROUTER_BASE_URL")||env("AI_PROVIDER_BASE_URL","https://openrouter.ai/api/v1");
@@ -472,12 +474,17 @@ Deno.serve(async(req:Request)=>{
    const jid=body.job_id.trim();if(!/^[0-9a-f-]{36}$/i.test(jid))return reply({error:"ID job tidak valid."},400);
    const queued=await db<Row[]>(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(jid)+"&created_by=eq."+encodeURIComponent(user.id)+"&select=id,title,channel_id,prompt,agent_ids,status,attempts&limit=1"),job=queued?.[0];
    if(!job)return reply({error:"Job tidak ditemukan atau bukan milik Founder."},404);if(job.status!=="queued")return reply({error:"Hanya job queued yang bisa diproses."},409);
+   const queuedAgentIds=idsOf(job.agent_ids,Number(settings.max_agents_per_run)||3);
+   const deniedQueuedAgents=queuedAgentIds.filter(id=>!APPROVED_PILOT_AGENT_IDS.has(id));
+   if(deniedQueuedAgents.length)return reply({error:"Fase pilot hanya mengizinkan Web Studio AI, Media Studio AI, dan Sales AI.",code:"agent_outside_approved_pilot",rejected_agent_ids:deniedQueuedAgents},403);
    const claimed=await db<Row[]>(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(jid)+"&created_by=eq."+encodeURIComponent(user.id)+"&status=eq.queued&select=id",{method:"PATCH",prefer:"return=representation",body:{status:"running",started_at:new Date().toISOString(),attempts:Number(job.attempts||0)+1}});
    if(!claimed?.length)return reply({error:"Job sudah diambil proses lain."},409);
    activeJob=jid;activeUser=user.id;activeRoom=String(job.channel_id);activeTitle=String(job.title);attempts=Number(job.attempts||0)+1;
-   room=String(job.channel_id);prompt=promptOf(job.prompt);agentIds=idsOf(job.agent_ids,Number(settings.max_agents_per_run)||3);
+   room=String(job.channel_id);prompt=promptOf(job.prompt);agentIds=queuedAgentIds;
   }else{
    room=typeof body.channel_id==="string"?body.channel_id:"";prompt=promptOf(body.prompt);agentIds=idsOf(body.agent_ids,Number(settings.max_agents_per_run)||3);
+   const deniedAgents=agentIds.filter(id=>!APPROVED_PILOT_AGENT_IDS.has(id));
+   if(deniedAgents.length)return reply({error:"Fase pilot hanya mengizinkan Web Studio AI, Media Studio AI, dan Sales AI.",code:"agent_outside_approved_pilot",rejected_agent_ids:deniedAgents},403);
   }
   if(!/^[a-z0-9_-]{1,60}$/.test(room))throw new Error("Ruang percakapan tidak valid.");
   const channels=await db<Row[]>(url,service,service,"chat_channels?id=eq."+encodeURIComponent(room)+"&select=id&limit=1");if(!channels?.length)throw new Error("Ruang percakapan tidak ditemukan.");
