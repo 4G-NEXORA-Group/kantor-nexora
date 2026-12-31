@@ -48,14 +48,14 @@ function providerSummary(configs:Record<ProviderId,ProviderConfig>){
  return {configured_providers:configured,configured_provider_keys:providerIds.filter(id=>Boolean(configs[id].key)),provider_models:Object.fromEntries(providerIds.map(id=>[id,configs[id].model||""]))};
 }
 
-async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean}>{
+async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean;error?:string}>{
  if(!webhookUrl||!webhookToken||!to)return {sent:false};
  try{
   const response=await fetch(webhookUrl,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(6000),body:JSON.stringify({token:webhookToken,to,subject,body})});
   const data=await read(response);
   if(!response.ok||data?.ok!==true)throw new Error(typeof data?.error==="string"?data.error:"Gmail webhook rejected the message.");
   return {sent:true};
- }catch(error){console.error("founder-gmail-notification",error instanceof Error?error.message:"delivery failed");return {sent:false}}
+ }catch(error){const message=error instanceof Error?error.message:"delivery failed";console.error("founder-gmail-notification",message);return {sent:false,error:message}}
 }
 
 function providerError(data:any,status:number){
@@ -430,7 +430,14 @@ Deno.serve(async(req:Request)=>{
    if(!webhookUrl||!webhookToken)return reply({ok:false,error:"Gmail webhook belum dikonfigurasi. Buka panduan Gmail di Operations Center, lalu simpan FOUNDER_GMAIL_WEBHOOK_URL dan FOUNDER_GMAIL_WEBHOOK_TOKEN sebagai Supabase Edge Function Secrets."},503);
    if(!founderEmail)return reply({ok:false,error:"Email akun Founder tidak tersedia dari sesi login."},409);
    const result=await sendFounderEmail(webhookUrl,webhookToken,founderEmail,"[4G NEXORA] Tes notifikasi Founder","Notifikasi Gmail 4G NEXORA berhasil diuji. Pesan agen akan diarahkan ke Team Chat perusahaan.");
-   if(!result.sent)return reply({ok:false,error:"Webhook merespons gagal. Periksa izin Gmail, alamat Founder, URL Web App, dan token rahasia."},502);
+   if(!result.sent){
+    const webhookError=result.error||"delivery_failed";
+    if(webhookError==="unauthorized")return reply({ok:false,error:"Google Apps Script menolak autentikasi. Periksa Script Properties: NEXORA_WEBHOOK_TOKEN harus sama persis dengan Supabase Secret FOUNDER_GMAIL_WEBHOOK_TOKEN, dan FOUNDER_EMAIL harus sudah terisi dengan email Founder."},502);
+    if(webhookError==="recipient_not_allowed")return reply({ok:false,error:"Alamat email sesi Founder berbeda dengan FOUNDER_EMAIL di Google Apps Script. Samakan kedua alamat tersebut."},502);
+    if(webhookError==="gmail_daily_quota_reached")return reply({ok:false,error:"Kuota pengiriman email harian Gmail sudah habis. Coba lagi setelah kuota pulih."},502);
+    if(webhookError==="empty_body")return reply({ok:false,error:"Webhook menerima isi email kosong. Periksa payload uji."},502);
+    return reply({ok:false,error:"Pengiriman ditolak atau gagal: "+webhookError.slice(0,180)+". Periksa izin Gmail, URL Web App, dan konfigurasi Script Properties."},502);
+   }
    return reply({ok:true,to:founderEmail,message:"Email uji berhasil dikirim ke akun Founder."});
   }
   if(body.mode==="test_provider"){
