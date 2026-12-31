@@ -9,7 +9,7 @@
 - Provider tanpa API key atau nama model tidak dapat dipilih untuk eksekusi.
 - Jangan aktifkan billing Google AI Studio atau menambahkan metode pembayaran untuk pilot gratis.
 - Gemini Free Tier tidak tersedia untuk semua akun/proyek dan memiliki batas penggunaan. Periksa status kuota di Google AI Studio sebelum menjalankan uji coba. Jika akun meminta mengaktifkan billing untuk memakai API, berhenti dan jangan lanjutkan tanpa keputusan Founder.
-- AI Runtime global tetap OFF sampai Founder memberi persetujuan terpisah untuk uji operasional. Izin per agen tidak otomatis menjalankan agen.
+- AI Runtime global saat audit 31 Desember 2026 tercatat ON, dengan `require_founder_approval=true`. Backend tetap membatasi eksekusi hanya ke tiga agen pilot. Izin per agen dan allowlist server adalah dua lapisan terpisah.
 - API key jangan pernah dimasukkan ke browser, GitHub, Team Chat, dokumen publik, atau percakapan ini.
 
 ## 1. Provider utama — Gemini
@@ -61,10 +61,10 @@ Catatan:
 3. Buka AI Orchestrator.
 4. Klik refresh pada panel kontrol Founder.
 5. Pastikan Google Gemini muncul sebagai TERKONFIGURASI dan model ditampilkan.
-6. Pastikan AI Runtime global masih OFF sebelum uji operasional.
+6. Periksa status AI Runtime dan persetujuan Founder sebelum pengujian. Audit 31 Desember 2026 menemukan runtime global ON; jangan menganggapnya OFF.
 7. Tiga agen pilot yang sudah diberi izin oleh Founder adalah 4G Web Studio AI, 4G Media Studio AI, dan 4G Sales AI. Delapan belas agen lainnya tetap nonaktif.
 8. Izin agen hanya membuat mereka eligible untuk dipanggil. Founder masih harus mengaktifkan AI Runtime secara terpisah sebelum menjalankan satu prompt uji.
-9. Provider yang dipilih di AI Orchestrator saat ini berlaku untuk satu permintaan/proses, bukan pemetaan permanen per agen. Pemetaan provider khusus per agen merupakan pekerjaan lanjutan.
+9. Backend membaca provider/model dari konfigurasi masing-masing agen. Editor per agen dan persiapan routing Claude untuk 18 agen tersedia pada cabang pengembangan; konfigurasi ini belum otomatis diterapkan ke database sampai tombol Founder dijalankan.
 
 ## 5. Batasan pilot
 
@@ -72,7 +72,7 @@ Catatan:
 - Agen hanya menghasilkan teks internal; belum tersedia tools untuk pembayaran, publikasi, pengiriman pesan eksternal, atau perubahan sistem produksi.
 - Jangan mengirim data pribadi, rahasia pemerintah, kredensial, API keys, atau data klien sensitif ke model pihak ketiga.
 - Periksa setiap hasil AI sebelum dipakai untuk keputusan, proposal resmi, kontrak, atau pengadaan.
-- Tiga agen pilot telah diberi izin oleh Founder; 18 agen lainnya tetap nonaktif. AI Runtime global tetap OFF sampai Founder memberi persetujuan terpisah.
+- Tiga agen pilot adalah Web Studio AI, Media Studio AI, dan Sales AI. Pada audit 31 Desember 2026 database masih menunjukkan seluruh 21 baris `enabled=true`, walau backend allowlist hanya menerima tiga ID pilot. Founder perlu mencabut izin 18 agen melalui Agent Governance. AI Runtime global saat audit ON; `require_founder_approval` tetap true.
 
 ## 6. Jika Gemini tidak menunjukkan kuota gratis
 
@@ -81,10 +81,10 @@ Jika AI Studio menunjukkan Free Tier tidak tersedia, meminta billing, atau menam
 
 ## 7. Tahap multi-provider per agen
 
-- Saat ini Gemini adalah satu-satunya provider yang sudah dikonfigurasi dan diuji berhasil.
-- Gateway mendukung beberapa provider, tetapi pemilihan provider saat ini berlaku pada tingkat permintaan AI Orchestrator, bukan sebagai pengaturan permanen per agen.
-- Tahap lanjutan: bangun pengaturan provider/model per agen agar agen tambahan dapat dipasangkan dengan OpenAI, Claude, Perplexity, atau model Llama via OpenRouter sesuai mandatnya.
-- Sebelum provider lain dipasang, Founder harus menyetujui provider, model, sumber API key, batas penggunaan, dan potensi biaya. Tidak ada fallback otomatis.
+- Gemini adalah satu-satunya provider yang sudah dikonfigurasi dan diuji berhasil pada runtime saat audit.
+- Gateway sudah mendukung pemetaan provider/model per agen. UI Governance di cabang `feature/founder-hq-ux-governance` menambahkan persiapan routing Claude untuk 18 agen nonpilot, tanpa mengaktifkan izinnya.
+- Rencana model Claude awal untuk tugas rutin adalah `claude-haiku-5-5`. Jalur ini belum siap dieksekusi sampai API key Anthropic tersedia dan Founder menyetujui batas biaya.
+- Tiga agen pilot tetap menggunakan Gemini. Tidak ada fallback otomatis.
 
 ## 8. Rencana routing Claude untuk 18 agen nonpilot
 
