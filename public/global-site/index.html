@@ -151,6 +151,158 @@ footer .muted,footer .footer-col a,footer .footer-col p,footer .footer-col b,foo
     }
     @media(prefers-reduced-motion:reduce){.motion-story-section *, .motion-story-section *:before,.motion-story-section *:after{animation:none!important;transition:none!important}}
 
+
+    /* Cinematic AI / technology illustration inspired by the Founder-provided references. */
+    .cinematic-section{padding-top:78px;padding-bottom:86px}
+    .cinematic-heading{max-width:none;display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:end;text-align:left;margin:0 0 28px}
+    .cinematic-heading h2{max-width:700px;color:#102f64;font-size:clamp(31px,4.5vw,48px);line-height:1.08;letter-spacing:-.045em;margin:14px 0 0}
+    .cinematic-heading p{max-width:560px;margin:0 0 4px;color:#5f718b;font-size:14px}
+    .cinematic-stage{position:relative;isolation:isolate;overflow:hidden;border-radius:28px;padding:19px;background:linear-gradient(125deg,#06152d 0%,#0a2043 48%,#101a36 100%);border:1px solid rgba(85,151,222,.35);box-shadow:0 28px 80px rgba(8,36,75,.2);color:#f6faff}
+    .cinematic-stage:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.22;background-image:linear-gradient(rgba(111,174,237,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(111,174,237,.14) 1px,transparent 1px);background-size:36px 36px;mask-image:radial-gradient(ellipse at 40% 45%,#000 15%,transparent 82%)}
+    .cinematic-stage:after{content:"";position:absolute;z-index:-1;width:480px;height:480px;left:18%;top:0;border-radius:50%;background:rgba(16,113,207,.16);filter:blur(90px);pointer-events:none}
+    .cinematic-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 3px 15px;border-bottom:1px solid rgba(174,207,240,.16)}
+    .cinematic-topbar-label{display:flex;align-items:center;gap:10px;color:#b8d6f7;font-size:9px;font-weight:850;letter-spacing:.16em}
+    .cinematic-live{width:7px;height:7px;border-radius:50%;background:#38e0b0;box-shadow:0 0 0 5px rgba(56,224,176,.12),0 0 16px #38e0b0;animation:cinematicBlink 2s ease-in-out infinite}
+    .cinematic-toggle{border:1px solid rgba(183,211,242,.25);border-radius:10px;background:rgba(255,255,255,.07);color:#edf6ff;font-size:10px;font-weight:800;padding:8px 11px;white-space:nowrap}
+    .cinematic-toggle:hover{background:rgba(255,255,255,.14);border-color:rgba(221,239,255,.5)}
+    .cinematic-visual{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(255px,.75fr);gap:23px;align-items:center;min-height:430px;padding:18px 12px 8px}
+    .cinematic-globe-area{position:relative;min-height:390px;display:grid;place-items:center;isolation:isolate}
+    .cinematic-globe-halo{position:absolute;width:350px;max-width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(58,158,255,.22),rgba(58,158,255,.07) 48%,transparent 72%);filter:blur(8px);animation:cinematicHalo 6s ease-in-out infinite}
+    .cinematic-globe{position:relative;z-index:2;width:min(330px,72%);aspect-ratio:1;filter:drop-shadow(0 0 30px rgba(71,168,255,.24));animation:cinematicGlobeFloat 7s ease-in-out infinite}
+    .cinematic-globe svg{display:block;width:100%;height:100%;overflow:visible}
+    .cinematic-globe .globe-surface{fill:url(#nexoraGlobeFill);stroke:rgba(124,206,255,.9);stroke-width:1.5}
+    .cinematic-globe .globe-grid{fill:none;stroke:rgba(128,211,255,.47);stroke-width:1}
+    .cinematic-globe .globe-land{fill:rgba(73,174,235,.2);stroke:rgba(135,218,255,.78);stroke-width:1.25}
+    .cinematic-globe .globe-node{fill:#f9d879;stroke:#fff2bf;stroke-width:2;filter:drop-shadow(0 0 7px rgba(255,206,99,.9))}
+    .cinematic-orbit{position:absolute;z-index:1;width:390px;max-width:95%;height:160px;border:1px solid rgba(93,189,255,.48);border-radius:50%;transform:rotate(-24deg);animation:cinematicOrbit 19s linear infinite}
+    .cinematic-orbit:before{content:"";position:absolute;left:13%;top:13%;width:9px;height:9px;border-radius:50%;background:#f8d36c;box-shadow:0 0 18px #f8d36c}
+    .cinematic-orbit-two{width:340px;height:220px;transform:rotate(57deg);border-style:dashed;border-color:rgba(242,194,93,.42);animation-duration:27s;animation-direction:reverse}
+    .cinematic-data-chip{position:absolute;z-index:4;padding:8px 11px;border:1px solid rgba(127,189,244,.3);border-radius:10px;background:rgba(7,25,51,.82);box-shadow:0 10px 28px rgba(0,0,0,.18);color:#cde7ff;font-size:8px;font-weight:850;letter-spacing:.11em;backdrop-filter:blur(12px)}
+    .cinematic-data-chip b{display:block;color:#fff;font-size:10px;letter-spacing:.03em;margin-top:3px}
+    .cinematic-chip-a{left:1%;top:12%}.cinematic-chip-b{right:1%;bottom:12%}
+    .cinematic-signal{position:absolute;left:50%;top:50%;z-index:1;width:6px;height:6px;border-radius:50%;background:#77d9ff;box-shadow:0 0 18px #77d9ff;animation:cinematicSignal 3.5s ease-in-out infinite}
+    .cinematic-insights{display:grid;gap:12px;align-content:center}
+    .cinematic-intro{color:#89b6e5;font-size:8px;font-weight:900;letter-spacing:.2em;margin-bottom:1px}
+    .cinematic-insight-card{display:grid;grid-template-columns:44px minmax(0,1fr);gap:13px;align-items:center;padding:15px;border:1px solid rgba(150,194,239,.2);border-radius:16px;background:linear-gradient(115deg,rgba(255,255,255,.105),rgba(255,255,255,.035));box-shadow:0 12px 30px rgba(0,0,0,.12);backdrop-filter:blur(12px);animation:cinematicCardFloat 6s ease-in-out infinite}
+    .cinematic-insight-card:nth-of-type(3){animation-delay:-1.6s}.cinematic-insight-card:nth-of-type(4){animation-delay:-3.2s}
+    .cinematic-insight-icon{width:42px;height:42px;border:1px solid rgba(119,194,255,.35);border-radius:13px;display:grid;place-items:center;color:#9fe3ff;background:rgba(30,126,201,.15);font-size:19px}
+    .cinematic-insight-card b{display:block;color:#f4f9ff;font-size:12px;line-height:1.3}
+    .cinematic-insight-card small{display:block;color:#a4c1e1;font-size:9px;line-height:1.5;margin-top:4px}
+    .cinematic-stage-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 4px 0;border-top:1px solid rgba(174,207,240,.15);color:#9cb9d9;font-size:8px;font-weight:800;letter-spacing:.13em}
+    .cinematic-stage-foot span:last-child{color:#f2cf7b}
+    .cinematic-stage.is-paused *{animation-play-state:paused!important}
+    @keyframes cinematicBlink{50%{opacity:.52;box-shadow:0 0 0 8px rgba(56,224,176,.04)}}
+    @keyframes cinematicHalo{50%{transform:scale(1.13);opacity:.68}}
+    @keyframes cinematicGlobeFloat{50%{transform:translateY(-10px) rotate(2deg)}}
+    @keyframes cinematicOrbit{to{transform:rotate(336deg)}}
+    @keyframes cinematicSignal{0%,100%{transform:translate(-95px,-85px);opacity:.35}50%{transform:translate(112px,90px);opacity:1}}
+    @keyframes cinematicCardFloat{50%{transform:translateY(-5px)}}
+    .experience-section{padding-top:86px;padding-bottom:96px;background:linear-gradient(180deg,#f2f7ff 0%,#fff 100%)}
+    .experience-heading{max-width:800px;margin:0 auto 34px;text-align:center}
+    .experience-heading h2{color:#102f64;font-size:clamp(32px,5vw,50px);line-height:1.08;letter-spacing:-.05em;margin:14px 0}
+    .experience-heading p{max-width:660px;margin:0 auto;color:#627792;font-size:14px}
+    .experience-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+    .experience-card{grid-column:span 6;min-width:0;overflow:hidden;border:1px solid #dce6f3;border-radius:23px;background:#fff;box-shadow:0 16px 42px rgba(15,48,91,.08);transition:transform .25s,box-shadow .25s}
+    .experience-card:hover{transform:translateY(-5px);box-shadow:0 24px 55px rgba(15,48,91,.14)}
+    .experience-card.experience-wide{grid-column:span 7}.experience-card.experience-narrow{grid-column:span 5}
+    .experience-visual{position:relative;isolation:isolate;min-height:270px;overflow:hidden;color:#fff;background:#0b1b33}
+    .experience-visual:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(115deg,rgba(3,15,34,.82),rgba(5,22,46,.15) 75%)}
+    .experience-chrome{position:absolute;z-index:5;left:15px;right:15px;top:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:rgba(255,255,255,.8);font-size:8px;font-weight:850;letter-spacing:.16em}
+    .experience-dots{display:flex;gap:5px}.experience-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.65)}
+    .experience-nav-mark{display:flex;align-items:center;gap:7px}
+    .experience-nav-mark:before{content:"";width:17px;height:17px;border:1px solid rgba(255,255,255,.7);border-radius:5px;box-shadow:inset 0 0 0 4px rgba(255,255,255,.08)}
+    .experience-copy{position:absolute;z-index:4;left:7%;top:30%;width:47%;max-width:360px}
+    .experience-copy span{display:block;color:#f2cf7b;font-size:7px;font-weight:900;letter-spacing:.2em;margin-bottom:11px}
+    .experience-copy strong{display:block;color:#fff;font-size:clamp(22px,3.1vw,36px);line-height:.99;letter-spacing:-.05em;text-shadow:0 5px 25px rgba(0,0,0,.18)}
+    .experience-copy small{display:block;color:rgba(255,255,255,.77);font-size:9px;line-height:1.55;margin-top:11px;max-width:250px}
+    .experience-cta{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:7px 10px;border:1px solid rgba(255,255,255,.38);border-radius:7px;color:#fff;font-size:7px;font-weight:900;letter-spacing:.1em}
+    .experience-meta{padding:17px 19px 19px;display:flex;align-items:center;justify-content:space-between;gap:13px}
+    .experience-meta b{display:block;color:#163967;font-size:13px}
+    .experience-meta small{display:block;color:#71839b;font-size:9px;margin-top:3px}
+    .experience-tag{flex-shrink:0;padding:6px 9px;border:1px solid #e4ebf5;border-radius:999px;background:#f7faff;color:#627997;font-size:8px;font-weight:850;letter-spacing:.08em}
+    .exp-tech{background:radial-gradient(circle at 73% 48%,#1c5d9b 0%,#102d58 28%,#06152f 72%)}
+    .exp-tech:after{content:"";position:absolute;z-index:1;right:10%;top:23%;width:185px;aspect-ratio:1;border:1px solid rgba(130,211,255,.65);border-radius:50%;background:repeating-radial-gradient(ellipse at center,transparent 0 13px,rgba(124,211,255,.16) 14px 15px),radial-gradient(circle at 35% 30%,rgba(91,198,255,.6),rgba(13,52,102,.16) 58%,transparent 72%);box-shadow:0 0 45px rgba(57,164,255,.38),inset 0 0 35px rgba(119,215,255,.24);animation:expOrb 18s linear infinite}
+    .exp-tech .experience-copy{top:31%}
+    .exp-hospitality{background:linear-gradient(180deg,#ce8d75 0%,#f4c49d 48%,#263d50 100%)}
+    .exp-hospitality:before{background:linear-gradient(90deg,rgba(30,31,45,.38),transparent 83%),linear-gradient(0deg,rgba(22,37,51,.55),transparent 68%)}
+    .exp-sun{position:absolute;right:18%;top:24%;width:66px;height:66px;border-radius:50%;background:#ffe2a3;box-shadow:0 0 48px rgba(255,222,164,.7)}
+    .exp-hills{position:absolute;left:-8%;right:-8%;bottom:-20px;height:118px;background:linear-gradient(160deg,#243c4d,#101e2c);clip-path:polygon(0 52%,19% 29%,37% 59%,57% 19%,78% 49%,100% 30%,100% 100%,0 100%)}
+    .exp-building{position:absolute;right:13%;bottom:49px;width:155px;height:76px;background:linear-gradient(90deg,#182e3c,#314857);clip-path:polygon(0 24%,46% 0,100% 24%,100% 100%,0 100%);box-shadow:0 0 20px rgba(0,0,0,.25)}
+    .exp-building:before{content:"";position:absolute;inset:30px 16px 0;background:repeating-linear-gradient(90deg,rgba(255,226,168,.85) 0 3px,transparent 3px 22px)}
+    .exp-hospitality .experience-copy{top:33%;width:50%}
+    .exp-property{background:linear-gradient(135deg,#d9e8ed,#8db0be 50%,#253e54)}
+    .exp-property:before{background:linear-gradient(90deg,rgba(17,39,61,.35),rgba(17,39,61,.02)),linear-gradient(0deg,rgba(10,28,45,.4),transparent 70%)}
+    .exp-tower{position:absolute;right:13%;bottom:0;width:116px;height:226px;background:linear-gradient(90deg,#315b70,#d9edf1 45%,#5e899a);clip-path:polygon(28% 0,78% 0,100% 100%,0 100%);box-shadow:0 0 35px rgba(255,255,255,.18)}
+    .exp-tower:before{content:"";position:absolute;inset:13px 18px 0;background:repeating-linear-gradient(0deg,transparent 0 13px,rgba(15,48,68,.45) 13px 15px),repeating-linear-gradient(90deg,transparent 0 19px,rgba(15,48,68,.4) 19px 21px)}
+    .exp-tower-two{position:absolute;right:34%;bottom:0;width:78px;height:155px;background:linear-gradient(90deg,#294b61,#bdd2d6 50%,#527b8d);clip-path:polygon(23% 0,80% 0,100% 100%,0 100%)}
+    .exp-property .experience-copy{top:32%;width:48%}
+    .exp-mobile{background:radial-gradient(circle at 76% 44%,#6e63bc 0%,#292b64 38%,#111b3b 80%)}
+    .exp-mobile:before{background:linear-gradient(90deg,rgba(9,17,40,.76),rgba(9,17,40,.14) 78%)}
+    .exp-mobile .experience-copy{top:32%;width:45%}
+    .exp-phone{position:absolute;right:17%;top:17%;width:93px;height:190px;border:4px solid #e8edff;border-radius:20px;background:linear-gradient(160deg,#f8fbff,#e4eafb);box-shadow:0 18px 40px rgba(0,0,0,.34);transform:rotate(8deg);padding:18px 8px 8px}
+    .exp-phone:before{content:"";position:absolute;top:6px;left:33px;width:20px;height:4px;border-radius:4px;background:#aab5d1}
+    .exp-phone span{display:block;height:8px;border-radius:4px;background:#bac8e2;margin:7px 0}
+    .exp-phone span:first-child{height:42px;background:linear-gradient(135deg,#223d76,#6888c6)}
+    .exp-phone span:nth-child(3){width:72%}.exp-phone span:nth-child(4){height:39px;background:#d5e2f5}
+    .exp-phone-two{right:6%;top:24%;transform:rotate(-7deg) scale(.88);opacity:.85}
+    .experience-card button{border:0;background:none;padding:0;color:#0a63ae;font-size:10px;font-weight:850;cursor:pointer}
+    .experience-card button:hover{color:#b47e12;text-decoration:underline}
+    @keyframes expOrb{to{transform:rotate(360deg)}}
+    @media(max-width:980px){
+      .cinematic-visual{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr);gap:10px}
+      .cinematic-globe-area{min-height:350px}
+      .cinematic-globe{width:min(290px,74%)}
+      .cinematic-orbit{width:340px}
+      .experience-card.experience-wide,.experience-card.experience-narrow{grid-column:span 6}
+      .experience-visual{min-height:245px}
+      .experience-copy{width:55%}
+      .exp-tech:after{width:145px;right:6%}
+      .exp-tower{width:90px;height:190px}
+    }
+    @media(max-width:720px){
+      .cinematic-section{padding-top:62px;padding-bottom:66px}
+      .cinematic-heading{grid-template-columns:1fr;gap:12px;margin-bottom:20px}
+      .cinematic-heading p{font-size:12px}
+      .cinematic-stage{padding:11px;border-radius:20px}
+      .cinematic-topbar{align-items:flex-start;flex-wrap:wrap;padding-bottom:11px}
+      .cinematic-topbar-label{font-size:7px;letter-spacing:.1em}
+      .cinematic-toggle{font-size:9px;padding:7px 9px}
+      .cinematic-visual{grid-template-columns:1fr;gap:0;padding:8px 3px 12px}
+      .cinematic-globe-area{min-height:300px}
+      .cinematic-globe{width:230px;max-width:70%}
+      .cinematic-orbit{width:290px;height:120px}
+      .cinematic-orbit-two{width:250px;height:165px}
+      .cinematic-data-chip{font-size:6px;padding:6px 7px}
+      .cinematic-data-chip b{font-size:8px}
+      .cinematic-chip-a{left:0;top:6%}.cinematic-chip-b{right:0;bottom:4%}
+      .cinematic-insights{grid-template-columns:1fr 1fr;gap:7px}
+      .cinematic-intro{grid-column:1/-1;font-size:7px}
+      .cinematic-insight-card{grid-template-columns:30px minmax(0,1fr);gap:7px;padding:9px;border-radius:12px}
+      .cinematic-insight-icon{width:29px;height:29px;border-radius:9px;font-size:14px}
+      .cinematic-insight-card b{font-size:8px}.cinematic-insight-card small{font-size:7px}
+      .cinematic-stage-foot{font-size:6px;letter-spacing:.08em;padding-top:10px}
+      .experience-section{padding-top:68px;padding-bottom:72px}
+      .experience-heading{text-align:left;margin-bottom:24px}
+      .experience-heading h2{font-size:clamp(30px,9vw,42px)}
+      .experience-heading p{font-size:12px;margin:0}
+      .experience-grid{grid-template-columns:1fr;gap:13px}
+      .experience-card.experience-wide,.experience-card.experience-narrow{grid-column:auto}
+      .experience-visual{min-height:245px}
+      .experience-copy{left:6%;top:31%;width:53%}
+      .experience-copy strong{font-size:27px}
+      .experience-copy small{font-size:8px}
+      .exp-tech:after{width:135px;right:3%;top:29%}
+      .exp-building{right:8%;width:132px}
+      .exp-tower{right:9%;width:85px;height:180px}
+      .exp-tower-two{right:31%;height:125px}
+      .exp-phone{right:17%;width:83px;height:175px}
+      .exp-phone-two{right:5%}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .cinematic-section *, .cinematic-section *:before,.cinematic-section *:after{animation:none!important;transition:none!important}
+      .experience-section *, .experience-section *:before,.experience-section *:after{animation:none!important;transition:none!important}
+    }
+
   </style>
 </head>
 <body>
@@ -162,7 +314,7 @@ footer .muted,footer .footer-col a,footer .footer-col p,footer .footer-col b,foo
         <span><strong><span class="gold">4G</span> NEXORA GROUP</strong><small>BUILD THE NEXT</small></span>
       </a>
       <nav id="nav">
-        <a href="#home">Home</a><a href="#ecosystem">Ekosistem</a><a href="#motion-story">Our Vision</a><a href="#catalog">Katalog</a><a href="#pricing">Pricing</a><a href="#ai-tools">AI Tools</a><a href="#portfolio">Portfolio</a><a href="#contact">Kontak</a>
+        <a href="#home">Home</a><a href="#ecosystem">Ekosistem</a><a href="#motion-story">Our Vision</a><a href="#digital-experiences">Experience</a><a href="#catalog">Katalog</a><a href="#pricing">Pricing</a><a href="#ai-tools">AI Tools</a><a href="#portfolio">Portfolio</a><a href="#contact">Kontak</a>
       </nav>
       <div class="nav-actions"><a class="btn btn-gold" href="#contact">Konsultasi <span>↗</span></a><button class="menu-toggle" id="menuToggle" aria-label="Buka menu">☰</button></div>
     </div>
@@ -239,6 +391,60 @@ footer .muted,footer .footer-col a,footer .footer-col p,footer .footer-col b,foo
     </div>
   </section>
 
+
+  <section class="section cinematic-section" id="intelligence">
+    <div class="container">
+      <div class="cinematic-heading reveal">
+        <div><span class="eyebrow">Intelligence in Motion</span><h2>Built on ideas. <span class="gold">Powered by connection.</span></h2></div>
+        <p>Teknologi, AI, data, dan keamanan bertemu dalam satu ekosistem. Visual ini menggambarkan cara kapabilitas digital 4G NEXORA saling terhubung untuk membantu bisnis bergerak lebih cerdas.</p>
+      </div>
+      <div class="cinematic-stage glass reveal" id="cinematicStage">
+        <div class="cinematic-topbar">
+          <div class="cinematic-topbar-label"><span class="cinematic-live"></span><span>NEXORA INTELLIGENCE CORE · LIVE VISUAL</span></div>
+          <button class="cinematic-toggle" id="cinematicToggle" type="button" aria-pressed="false">Ⅱ Jeda visual</button>
+        </div>
+        <div class="cinematic-visual">
+          <div class="cinematic-globe-area" aria-label="Ilustrasi globe digital dan jaringan data">
+            <div class="cinematic-globe-halo"></div>
+            <div class="cinematic-orbit"></div><div class="cinematic-orbit cinematic-orbit-two"></div>
+            <div class="cinematic-globe">
+              <svg viewBox="0 0 440 440" role="img" aria-label="Globe digital dengan jaringan orbit">
+                <defs>
+                  <radialGradient id="nexoraGlobeFill" cx="36%" cy="28%" r="74%"><stop offset="0" stop-color="#4eaeea" stop-opacity=".48"/><stop offset=".56" stop-color="#174b86" stop-opacity=".68"/><stop offset="1" stop-color="#071a39" stop-opacity=".98"/></radialGradient>
+                  <clipPath id="nexoraGlobeClip"><circle cx="220" cy="220" r="137"/></clipPath>
+                </defs>
+                <circle class="globe-surface" cx="220" cy="220" r="137"/>
+                <g clip-path="url(#nexoraGlobeClip)">
+                  <ellipse class="globe-grid" cx="220" cy="220" rx="48" ry="137"/>
+                  <ellipse class="globe-grid" cx="220" cy="220" rx="94" ry="137"/>
+                  <ellipse class="globe-grid" cx="220" cy="220" rx="137" ry="48"/>
+                  <ellipse class="globe-grid" cx="220" cy="220" rx="137" ry="94"/>
+                  <path class="globe-grid" d="M78 220H362M96 152H344M96 288H344M220 82V358"/>
+                  <path class="globe-land" d="M126 141l24-17 29 7 12 18-11 15-23 4-7 19-18 7-14-15 4-19-9-8zM187 174l23-10 27 8 13 18-8 17-18 7-2 23-15 16-12-17-18-9-5-23zM249 112l19-12 26 7 12 18-13 11-3 21-19 6-12-16-16-5zM270 243l26-17 23 10 11 25-13 18-29-3-15-17zM151 255l19-10 20 10 8 19-13 12-24-7z"/>
+                  <path class="globe-grid" d="M106 185Q220 136 334 185M108 256Q220 305 332 256M153 100Q112 220 153 340M287 100Q328 220 287 340"/>
+                  <path d="M103 219Q220 75 337 219Q220 365 103 219Z" fill="none" stroke="rgba(104,213,255,.35)" stroke-dasharray="4 8"/>
+                  <path d="M123 296Q206 193 308 144M129 139Q227 218 318 303" fill="none" stroke="rgba(255,211,112,.56)" stroke-width="1.5"/>
+                  <circle class="globe-node" cx="308" cy="144" r="5"/><circle class="globe-node" cx="129" cy="139" r="4"/><circle class="globe-node" cx="318" cy="303" r="4"/><circle class="globe-node" cx="123" cy="296" r="4"/>
+                </g>
+                <circle cx="220" cy="220" r="145" fill="none" stroke="rgba(129,211,255,.34)" stroke-width="1" stroke-dasharray="3 8"/>
+              </svg>
+            </div>
+            <span class="cinematic-data-chip cinematic-chip-a">NETWORK STATUS<b>CONNECTED · 24/7</b></span>
+            <span class="cinematic-data-chip cinematic-chip-b">AI SIGNAL<b>INSIGHT → ACTION</b></span>
+            <span class="cinematic-signal"></span>
+          </div>
+          <div class="cinematic-insights">
+            <div class="cinematic-intro">ONE CONNECTED DIGITAL ECOSYSTEM</div>
+            <article class="cinematic-insight-card"><span class="cinematic-insight-icon">✧</span><div><b>Artificial Intelligence</b><small>Analisis, rekomendasi, dan dukungan keputusan yang terarah.</small></div></article>
+            <article class="cinematic-insight-card"><span class="cinematic-insight-icon">⌘</span><div><b>Digital Infrastructure</b><small>Website, platform, cloud, dan alur kerja yang saling terhubung.</small></div></article>
+            <article class="cinematic-insight-card"><span class="cinematic-insight-icon">▣</span><div><b>Security by Design</b><small>Perlindungan data, kontrol akses, dan keputusan yang tetap diawasi manusia.</small></div></article>
+          </div>
+        </div>
+        <div class="cinematic-stage-foot"><span>DATA · INTELLIGENCE · AUTOMATION · TRUST</span><span>HUMAN-LED · AI-ASSISTED</span></div>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="about">
     <div class="container about-grid">
       <div class="about-card glass reveal">
@@ -311,6 +517,51 @@ footer .muted,footer .footer-col a,footer .footer-col p,footer .footer-col b,foo
         <article class="portfolio-card glass reveal"><div class="portfolio-art"><img src="../visuals/business-analytics.svg" alt="Ilustrasi dashboard analitik bisnis" loading="lazy"></div><div class="category">SaaS · Operations</div><h3>Business Operations Dashboard</h3><p>Dashboard operasional untuk merangkum data, alur kerja, dan indikator bisnis dalam satu tempat.</p></article>
       </div>
       <p class="muted" style="text-align:center;font-size:10px;margin-top:15px">Bagian ini adalah contoh kapabilitas/konsep, bukan klaim proyek pelanggan atau hasil performa yang telah diverifikasi.</p>
+    </div>
+  </section>
+
+
+  <section class="section experience-section" id="digital-experiences">
+    <div class="container">
+      <div class="experience-heading reveal">
+        <span class="eyebrow">Digital Experiences · 2027</span>
+        <h2>Websites built to be <span class="gold">felt.</span></h2>
+        <p>Setiap bisnis memiliki cerita. Kami merancang pengalaman digital dengan visual sinematik, navigasi jelas, serta tampilan responsif dari desktop hingga ponsel.</p>
+      </div>
+      <div class="experience-grid">
+        <article class="experience-card experience-wide reveal">
+          <div class="experience-visual exp-tech">
+            <div class="experience-chrome"><span class="experience-dots"><i></i><i></i><i></i></span><span class="experience-nav-mark">NEXORA DIGITAL</span><span>01 / 04</span></div>
+            <div class="experience-copy"><span>INNOVATION · TECHNOLOGY · AI</span><strong>Build what’s next.</strong><small>Digital platforms and intelligent systems that move business forward.</small><span class="experience-cta">EXPLORE THE FUTURE ↗</span></div>
+          </div>
+          <div class="experience-meta"><div><b>Corporate & Technology</b><small>Website perusahaan · AI · Platform digital</small><button type="button" data-experience-contact="Website Corporate & Technology">Diskusikan desain seperti ini ↗</button></div><span class="experience-tag">CINEMATIC</span></div>
+        </article>
+        <article class="experience-card experience-narrow reveal">
+          <div class="experience-visual exp-hospitality">
+            <div class="exp-sun"></div><div class="exp-hills"></div><div class="exp-building"></div>
+            <div class="experience-chrome"><span class="experience-dots"><i></i><i></i><i></i></span><span class="experience-nav-mark">SENJA HOUSE</span><span>02 / 04</span></div>
+            <div class="experience-copy"><span>HOSPITALITY · LIFESTYLE</span><strong>Find your moment.</strong><small>A warm digital welcome for places people love to visit.</small><span class="experience-cta">DISCOVER MORE ↗</span></div>
+          </div>
+          <div class="experience-meta"><div><b>Hospitality & F&B</b><small>Restoran · Cafe · Brand lifestyle</small><button type="button" data-experience-contact="Website Hospitality & F&B">Diskusikan desain seperti ini ↗</button></div><span class="experience-tag">ATMOSPHERIC</span></div>
+        </article>
+        <article class="experience-card experience-narrow reveal">
+          <div class="experience-visual exp-property">
+            <div class="exp-tower"></div><div class="exp-tower-two"></div>
+            <div class="experience-chrome"><span class="experience-dots"><i></i><i></i><i></i></span><span class="experience-nav-mark">ARUNA LIVING</span><span>03 / 04</span></div>
+            <div class="experience-copy"><span>PROPERTY · ARCHITECTURE</span><strong>A new perspective.</strong><small>Showcase spaces, architecture, and a more considered way to live.</small><span class="experience-cta">VIEW THE COLLECTION ↗</span></div>
+          </div>
+          <div class="experience-meta"><div><b>Property & Architecture</b><small>Properti · Arsitektur · Real estate</small><button type="button" data-experience-contact="Website Property & Architecture">Diskusikan desain seperti ini ↗</button></div><span class="experience-tag">EDITORIAL</span></div>
+        </article>
+        <article class="experience-card experience-wide reveal">
+          <div class="experience-visual exp-mobile">
+            <div class="exp-phone"><span></span><span></span><span></span><span></span><span></span></div><div class="exp-phone exp-phone-two"><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="experience-chrome"><span class="experience-dots"><i></i><i></i><i></i></span><span class="experience-nav-mark">NEXORA MOBILE</span><span>04 / 04</span></div>
+            <div class="experience-copy"><span>COMMERCE · MOBILE EXPERIENCE</span><strong>Your business. In motion.</strong><small>Simple journeys, clear actions, and a seamless experience on every screen.</small><span class="experience-cta">EXPLORE THE EXPERIENCE ↗</span></div>
+          </div>
+          <div class="experience-meta"><div><b>Mobile & Digital Commerce</b><small>Mobile-first · Katalog · Customer journey</small><button type="button" data-experience-contact="Mobile & Digital Commerce Website">Diskusikan desain seperti ini ↗</button></div><span class="experience-tag">RESPONSIVE</span></div>
+        </article>
+      </div>
+      <p class="motion-disclaimer">Semua tampilan di atas adalah konsep ilustrasi desain, bukan proyek pelanggan yang telah dipublikasikan. Desain akhir akan disesuaikan dengan karakter brand, kebutuhan, dan tujuan bisnis klien.</p>
     </div>
   </section>
 
@@ -516,6 +767,19 @@ footer .muted,footer .footer-col a,footer .footer-col p,footer .footer-col b,foo
       motionToggle.textContent=paused?"▶ Putar motion":"Ⅱ Jeda motion";
     });
   }
+
+  var cinematicStage=el("cinematicStage"),cinematicToggle=el("cinematicToggle");
+  if(cinematicStage&&cinematicToggle){
+    cinematicToggle.addEventListener("click",function(){
+      var paused=cinematicStage.classList.toggle("is-paused");
+      cinematicToggle.setAttribute("aria-pressed",paused?"true":"false");
+      cinematicToggle.textContent=paused?"▶ Putar visual":"Ⅱ Jeda visual";
+    });
+  }
+  Array.from(document.querySelectorAll("[data-experience-contact]")).forEach(function(button){
+    button.addEventListener("click",function(){consult(button.dataset.experienceContact)});
+  });
+
   window.addEventListener("scroll",function(){el("header").classList.toggle("scrolled",window.scrollY>20)},{passive:true});
 })();
 </script>
