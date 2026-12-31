@@ -25,9 +25,10 @@ Website kantor digital 4G NEXORA Group. Proyek sudah terhubung ke Supabase perus
 
 - Supabase project `4G-NEXORA-VHQ` aktif; RLS CRM dan pengaturan otomasi Founder aktif.
 - Satu akun Founder terdaftar dengan role `founder`.
-- Dua puluh satu agen terdaftar dan diizinkan untuk penggunaan terkontrol; batas maksimum 3 agen dalam satu run. Ini bukan berarti 21 agen bekerja terus-menerus.
-- AI Runtime aktif, Gemini menjadi provider pilot, dan `require_founder_approval = true`.
-- `nexora-agent-orchestrator` aktif versi 33 (JWT verification ON); `nexora-public-intake` aktif versi 6.
+- Ada 21 profil agen yang terdaftar. Fase pilot yang disetujui Founder dibatasi pada `web`, `media`, dan `sales`; Edge Function server-side menolak ID agen lain.
+- Audit 31 Desember 2026 mendapati kolom `enabled` masih bernilai true pada 21 baris registry. Pencabutan izin administratif untuk 18 agen blueprint masih harus dijalankan melalui akun Founder pada Agent Governance; trigger database menolak perubahan tanpa peran Founder.
+- AI Runtime aktif, `require_founder_approval = true`, maksimum 3 agen per run, dan batas 15 run per jam.
+- `nexora-agent-orchestrator` aktif versi 43 (JWT verification ON); `nexora-public-intake` aktif versi 13 (endpoint publik dengan validasi origin dan payload).
 - Build React/Vite dan Deno type-check berhasil pada kode otomasi terbaru; deployment GitHub Pages untuk dokumentasi akhir sedang diterbitkan.
 
 Lihat [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) untuk status teknis dan batasan terkini.
@@ -98,3 +99,23 @@ npm run preview
 ## Claude + Ruflo — evaluasi dan pilot aman
 
 Panduan terbaru terkait Claude Free/Pro, Ruflo v3.88.1, security advisories, ruOS free desktop, serta cara menjalankan pilot read-only tanpa mengubah production HQ: [RUFLO_CLAUDE_INTEGRATION_ASSESSMENT.md](./RUFLO_CLAUDE_INTEGRATION_ASSESSMENT.md).
+
+
+## Status terbaru — 31 Desember 2026
+
+- Edge Function Orchestrator versi 43 sudah menerapkan allowlist server-side untuk tiga agen pilot (`web`, `media`, `sales`) pada pemanggilan langsung dan pekerjaan antrean. Permintaan dengan agen di luar pilot ditolak; JWT verification tetap aktif.
+- Project Supabase aktif. Pengaturan runtime: aktif, wajib persetujuan Founder, maksimal 3 agen per run, batas 15 run per jam.
+- **Pekerjaan administratif yang masih tersisa:** 21 baris `agent_registry` terpantau `enabled = true`. Backend sudah mencegah 18 agen nonpilot dieksekusi, tetapi izin database untuk 18 agen harus dicabut melalui tombol **Batasi ke 3 Agent Pilot** di Agent Governance menggunakan sesi Founder. Perubahan SQL langsung ditolak oleh trigger keamanan dan tidak dilewati.
+- Uji operasional yang terkonfirmasi: 4G Web Studio AI berhasil menghasilkan satu jawaban internal dan notifikasi Gmail otomatis diterima Founder. Uji 4G Media Studio AI sebelumnya gagal karena kapasitas provider dan belum diulang; uji manual khusus 4G Sales AI belum dikonfirmasi. Otomasi CRM Sales AI event-driven tetap hanya membuat analisis internal tersamarkan.
+- Gmail relay dan email otomatis dari hasil Web Studio AI telah diuji berhasil. Tidak ada fallback provider otomatis.
+- Motion Story website global telah diterbitkan di main. Pembaruan Founder HQ untuk scroll Android, Team Chat, kontrol governance, dan bunyi notifikasi baru berada pada PR #11 (draft), belum diterbitkan ke web Founder.
+- Build check GitHub Actions pada commit `500c3de66f8bc6b198ca53a41efe51482464b440` berhasil. Build APK Android terbaru masih perlu menyelesaikan workflow dan pengujian instalasi di perangkat Founder.
+- Repository dan GitHub Pages masih publik. APK debug dari GitHub Actions bukan pengganti distribusi privat/produksi; jangan menganggap source, URL, atau file build otomatis privat.
+
+## Pekerjaan tersisa yang harus ditutup
+
+1. Jalankan tombol **Batasi ke 3 Agent Pilot** dari Agent Governance dengan sesi Founder setelah versi UI PR #11 digunakan, lalu verifikasi tiga pilot tetap diizinkan dan 18 blueprint nonaktif.
+2. Selesaikan build APK pada PR #11 dan uji scroll, navigasi, Team Chat, bunyi notifikasi, login, serta sesi Supabase pada ponsel Founder.
+3. Jalankan uji Media Studio AI dan Sales AI satu per satu dengan prompt internal sintetis; periksa run log dan Gmail notification.
+4. Uji formulir website global sampai hasil masuk Sales Inbox dan analisis Sales AI selesai. Tambahkan CAPTCHA/Turnstile sebelum membuka intake untuk trafik publik yang lebih luas.
+5. Rencanakan private hosting / distribusi APK bertanda tangan sebelum menyebut Founder HQ sebagai aplikasi privat produksi. PR #11 harus tetap draft sampai pemeriksaan dan persetujuan Founder.
