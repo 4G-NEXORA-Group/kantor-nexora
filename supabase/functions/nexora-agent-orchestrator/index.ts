@@ -28,6 +28,8 @@ function idsOf(v:unknown,max:number){if(!Array.isArray(v)||v.length<1||v.length>
 type ProviderId = "gemini" | "openai" | "claude" | "perplexity" | "meta" | "openrouter";
 type ProviderConfig = { id:ProviderId; label:string; key:string; model:string; base:string };
 const providerIds:ProviderId[] = ["gemini","openai","claude","perplexity","meta","openrouter"];
+// Founder-approved phase-one pilot. Enforced server-side regardless of UI/database flags.
+const APPROVED_PILOT_AGENT_IDS = new Set<string>(["web","media","sales"]);
 function providerConfigs():Record<ProviderId,ProviderConfig>{
  const openRouterKey=env("OPENROUTER_API_KEY")||env("AI_PROVIDER_API_KEY");
  const openRouterBase=env("OPENROUTER_BASE_URL")||env("AI_PROVIDER_BASE_URL","https://openrouter.ai/api/v1");
@@ -46,14 +48,14 @@ function providerSummary(configs:Record<ProviderId,ProviderConfig>){
  return {configured_providers:configured,configured_provider_keys:providerIds.filter(id=>Boolean(configs[id].key)),provider_models:Object.fromEntries(providerIds.map(id=>[id,configs[id].model||""]))};
 }
 
-async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean}>{
+async function sendFounderEmail(webhookUrl:string,webhookToken:string,to:string,subject:string,body:string):Promise<{sent:boolean;error?:string}>{
  if(!webhookUrl||!webhookToken||!to)return {sent:false};
  try{
   const response=await fetch(webhookUrl,{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(6000),body:JSON.stringify({token:webhookToken,to,subject,body})});
   const data=await read(response);
   if(!response.ok||data?.ok!==true)throw new Error(typeof data?.error==="string"?data.error:"Gmail webhook rejected the message.");
   return {sent:true};
- }catch(error){console.error("founder-gmail-notification",error instanceof Error?error.message:"delivery failed");return {sent:false}}
+ }catch(error){const message=error instanceof Error?error.message:"delivery failed";console.error("founder-gmail-notification",message);return {sent:false,error:message}}
 }
 
 function providerError(data:any,status:number){
@@ -428,7 +430,14 @@ Deno.serve(async(req:Request)=>{
    if(!webhookUrl||!webhookToken)return reply({ok:false,error:"Gmail webhook belum dikonfigurasi. Buka panduan Gmail di Operations Center, lalu simpan FOUNDER_GMAIL_WEBHOOK_URL dan FOUNDER_GMAIL_WEBHOOK_TOKEN sebagai Supabase Edge Function Secrets."},503);
    if(!founderEmail)return reply({ok:false,error:"Email akun Founder tidak tersedia dari sesi login."},409);
    const result=await sendFounderEmail(webhookUrl,webhookToken,founderEmail,"[4G NEXORA] Tes notifikasi Founder","Notifikasi Gmail 4G NEXORA berhasil diuji. Pesan agen akan diarahkan ke Team Chat perusahaan.");
-   if(!result.sent)return reply({ok:false,error:"Webhook merespons gagal. Periksa izin Gmail, alamat Founder, URL Web App, dan token rahasia."},502);
+   if(!result.sent){
+    const webhookError=result.error||"delivery_failed";
+    if(webhookError==="unauthorized")return reply({ok:false,error:"Google Apps Script menolak autentikasi. Periksa Script Properties: NEXORA_WEBHOOK_TOKEN harus sama persis dengan Supabase Secret FOUNDER_GMAIL_WEBHOOK_TOKEN, dan FOUNDER_EMAIL harus sudah terisi dengan email Founder."},502);
+    if(webhookError==="recipient_not_allowed")return reply({ok:false,error:"Alamat email sesi Founder berbeda dengan FOUNDER_EMAIL di Google Apps Script. Samakan kedua alamat tersebut."},502);
+    if(webhookError==="gmail_daily_quota_reached")return reply({ok:false,error:"Kuota pengiriman email harian Gmail sudah habis. Coba lagi setelah kuota pulih."},502);
+    if(webhookError==="empty_body")return reply({ok:false,error:"Webhook menerima isi email kosong. Periksa payload uji."},502);
+    return reply({ok:false,error:"Pengiriman ditolak atau gagal: "+webhookError.slice(0,180)+". Periksa izin Gmail, URL Web App, dan konfigurasi Script Properties."},502);
+   }
    return reply({ok:true,to:founderEmail,message:"Email uji berhasil dikirim ke akun Founder."});
   }
   if(body.mode==="test_provider"){
@@ -472,12 +481,17 @@ Deno.serve(async(req:Request)=>{
    const jid=body.job_id.trim();if(!/^[0-9a-f-]{36}$/i.test(jid))return reply({error:"ID job tidak valid."},400);
    const queued=await db<Row[]>(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(jid)+"&created_by=eq."+encodeURIComponent(user.id)+"&select=id,title,channel_id,prompt,agent_ids,status,attempts&limit=1"),job=queued?.[0];
    if(!job)return reply({error:"Job tidak ditemukan atau bukan milik Founder."},404);if(job.status!=="queued")return reply({error:"Hanya job queued yang bisa diproses."},409);
+   const queuedAgentIds=idsOf(job.agent_ids,Number(settings.max_agents_per_run)||3);
+   const deniedQueuedAgents=queuedAgentIds.filter(id=>!APPROVED_PILOT_AGENT_IDS.has(id));
+   if(deniedQueuedAgents.length)return reply({error:"Fase pilot hanya mengizinkan Web Studio AI, Media Studio AI, dan Sales AI.",code:"agent_outside_approved_pilot",rejected_agent_ids:deniedQueuedAgents},403);
    const claimed=await db<Row[]>(url,service,service,"agent_job_queue?id=eq."+encodeURIComponent(jid)+"&created_by=eq."+encodeURIComponent(user.id)+"&status=eq.queued&select=id",{method:"PATCH",prefer:"return=representation",body:{status:"running",started_at:new Date().toISOString(),attempts:Number(job.attempts||0)+1}});
    if(!claimed?.length)return reply({error:"Job sudah diambil proses lain."},409);
    activeJob=jid;activeUser=user.id;activeRoom=String(job.channel_id);activeTitle=String(job.title);attempts=Number(job.attempts||0)+1;
-   room=String(job.channel_id);prompt=promptOf(job.prompt);agentIds=idsOf(job.agent_ids,Number(settings.max_agents_per_run)||3);
+   room=String(job.channel_id);prompt=promptOf(job.prompt);agentIds=queuedAgentIds;
   }else{
    room=typeof body.channel_id==="string"?body.channel_id:"";prompt=promptOf(body.prompt);agentIds=idsOf(body.agent_ids,Number(settings.max_agents_per_run)||3);
+   const deniedAgents=agentIds.filter(id=>!APPROVED_PILOT_AGENT_IDS.has(id));
+   if(deniedAgents.length)return reply({error:"Fase pilot hanya mengizinkan Web Studio AI, Media Studio AI, dan Sales AI.",code:"agent_outside_approved_pilot",rejected_agent_ids:deniedAgents},403);
   }
   if(!/^[a-z0-9_-]{1,60}$/.test(room))throw new Error("Ruang percakapan tidak valid.");
   const channels=await db<Row[]>(url,service,service,"chat_channels?id=eq."+encodeURIComponent(room)+"&select=id&limit=1");if(!channels?.length)throw new Error("Ruang percakapan tidak ditemukan.");

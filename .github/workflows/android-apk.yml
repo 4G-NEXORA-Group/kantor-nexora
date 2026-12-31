@@ -2,7 +2,7 @@ name: Build private Founder Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
     paths:
       - '.github/workflows/android-apk.yml'
       - '*.tsx'
