@@ -261,3 +261,40 @@ Dokumen detail arsitektur: PUBLIC_WEBSITE_INTEGRATION_PLAN.md.
 - Public intake v6 now also masks labelled NIK/KTP/NPWP/identity numbers, exact 16-digit number patterns, address fields labelled alamat/address/domisili, and bank-account/password/API-secret patterns before the redacted CRM summary is made available to Sales AI.
 - Deno type-check passed on commit 899a3f88b4d24dd19a7e949c736ce1331af09ce1, and intake v6 deployed successfully with JWT gateway verification disabled only for this origin-validated public intake endpoint.
 - Regex-based redaction is best-effort; customers should not submit sensitive personal documents or credentials in the inquiry form. Founder-only original contact/message remains in the CRM contact table.
+
+
+---
+
+## 19. Verifikasi terbaru — 31 Desember 2026
+
+Bagian ini adalah status operasional paling mutakhir dan menjadi koreksi atas angka versi/status lama pada bagian historis di atas.
+
+### Supabase dan AI Runtime
+- Project `lkeerywtxyeobdpaymuu` terpantau aktif saat audit.
+- `agent_runtime_settings`: `runtime_enabled = true`, `require_founder_approval = true`, `max_agents_per_run = 3`, dan `max_runs_per_hour = 15`.
+- Audit database terbaru menemukan seluruh 21 baris `agent_registry` masih memiliki `enabled = true`. Ini berbeda dari catatan pilot 20 Desember yang menyebut 3 enabled dan 18 disabled.
+- Percobaan administrasi langsung melalui SQL ditolak oleh trigger `log_agent_configuration_change()` dengan pesan `Only the Founder may change agent runtime permission`. Trigger tidak dimatikan dan kebijakan tidak dilewati.
+- Agent Governance pada PR #11 menyediakan tindakan Founder `Batasi ke 3 Agent Pilot` untuk mencabut izin 18 agen di luar daftar pilot lewat sesi autentikasi Founder. Tindakan itu masih perlu dijalankan dan diverifikasi pada UI aktif.
+- Sebagai pengaman tambahan, Edge Function `nexora-agent-orchestrator` versi **43** sudah membatasi ID yang boleh dieksekusi ke `web`, `media`, dan `sales`, baik untuk pemanggilan langsung maupun job antrean. ID di luar daftar ditolak sebelum job antrean diklaim. JWT verification tetap ON.
+- Edge Function `nexora-public-intake` versi **13** aktif; JWT verification OFF hanya pada endpoint intake publik, dengan validasi origin/payload di dalam fungsi. Seluruh tabel public yang diperiksa memiliki RLS aktif.
+
+### Uji operasional dan notifikasi
+- 4G Web Studio AI berhasil menyelesaikan uji internal satu agen; satu respons tersimpan ke Team Chat.
+- Notifikasi Gmail dari hasil Web Studio AI sudah diterima Founder. Tes relay Gmail mandiri juga berhasil.
+- Uji 4G Media Studio AI yang tercatat sebelumnya gagal karena kapasitas provider; belum ada uji ulang yang terkonfirmasi pada pembaruan ini.
+- Uji manual khusus 4G Sales AI belum dikonfirmasi. Otomasi CRM yang aktif adalah analisis internal berbasis peristiwa dan konteks yang disamarkan; ini bukan komunikasi pelanggan otomatis.
+- Tidak ada automatic provider fallback. Gemini tetap provider pilot; provider berbayar tidak diaktifkan oleh perubahan ini.
+
+### Perbaikan Founder HQ pada PR #11
+- Memperbaiki area scroll halaman dan scroll internal Team Chat untuk layar sentuh/Android, termasuk safe-area dan swipe horizontal pada navigasi bawah, pemilih lantai, serta tabel.
+- Agent Governance mengunci aktivasi agen nonpilot dan menyediakan kontrol Founder untuk membatasi akses ke tiga pilot.
+- Team Chat menambahkan bunyi notifikasi baru saat pesan agent masuk. Suara baru aktif setelah Founder menekan tombol suara pada perangkat karena kebijakan autoplay browser.
+- Orchestrator source yang lebih baru diselaraskan ke branch pengembangan dan deployment Supabase tanpa menghapus peningkatan diagnostic Gmail.
+- GitHub Actions Build Check pada commit `500c3de66f8bc6b198ca53a41efe51482464b440` selesai dengan hasil success.
+- PR #11 tetap **draft / open / not merged**. Perubahan UI Founder HQ belum masuk ke GitHub Pages live. Build APK pada branch pengembangan masih harus selesai dan perlu pengujian instalasi nyata di perangkat Founder.
+
+### Keamanan dan pekerjaan tersisa
+- Repository GitHub dan GitHub Pages tetap publik. Login Founder dan RLS melindungi data backend, tetapi tidak menjadikan source hosting atau URL aplikasi privat.
+- APK debug dari workflow belum merupakan distribusi produksi bertanda tangan. Pengujian pengguna di Android masih dibutuhkan.
+- Langkah penutupan: (1) Founder jalankan `Batasi ke 3 Agent Pilot` melalui UI dengan akun Founder; (2) verifikasi tiga pilot aktif dan 18 blueprint nonaktif di database; (3) uji instalasi, scroll, suara, login, dan sesi di Android; (4) uji Media dan Sales satu per satu dengan prompt internal sintetis; (5) uji formulir publik sampai hasil CRM dan Sales AI selesai; (6) siapkan CAPTCHA/Turnstile serta hosting/distribusi privat sebelum menyebut sistem sebagai Founder HQ privat produksi.
+
