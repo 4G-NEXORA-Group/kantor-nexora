@@ -85,3 +85,29 @@ Jika AI Studio menunjukkan Free Tier tidak tersedia, meminta billing, atau menam
 - Gateway mendukung beberapa provider, tetapi pemilihan provider saat ini berlaku pada tingkat permintaan AI Orchestrator, bukan sebagai pengaturan permanen per agen.
 - Tahap lanjutan: bangun pengaturan provider/model per agen agar agen tambahan dapat dipasangkan dengan OpenAI, Claude, Perplexity, atau model Llama via OpenRouter sesuai mandatnya.
 - Sebelum provider lain dipasang, Founder harus menyetujui provider, model, sumber API key, batas penggunaan, dan potensi biaya. Tidak ada fallback otomatis.
+
+## 8. Rencana routing Claude untuk 18 agen nonpilot
+
+Founder memilih Anthropic Claude sebagai provider yang direncanakan untuk 18 agen di luar pilot. Konfigurasi yang disiapkan di Agent Governance adalah:
+
+- Provider: `claude`
+- Model awal: `claude-haiku-5-5` untuk tugas rutin dan hemat token.
+- Status izin: tetap `enabled=false` / runtime OFF untuk seluruh 18 agen.
+- Tidak ada fallback otomatis ke Gemini atau provider lain.
+- Server saat ini tetap hanya mengizinkan `web`, `media`, dan `sales`; pemilihan provider tidak membuka izin eksekusi agen nonpilot.
+
+**Penting tentang biaya:** Claude Free untuk chat di claude.ai bukan API key untuk aplikasi. Claude API tidak menyediakan free tier; penggunaan API ditagihkan berdasarkan token. Claude Code juga bukan fitur paket Free. Karena itu, penyiapan routing di aplikasi tidak memanggil API dan tidak menimbulkan biaya, tetapi eksekusi 18 agen melalui Claude tidak boleh dimulai sebelum Founder secara sadar membuat/menyediakan API key, menetapkan batas anggaran, dan menyetujui penggunaan berbayar.
+
+Dokumentasi resmi:
+- Harga Claude: https://www.anthropic.com/pricing
+- API key Anthropic Console: https://console.anthropic.com/settings/keys
+- Harga API Claude: https://platform.claude.com/docs/en/about-claude/pricing
+
+Setelah keputusan biaya disetujui, simpan hanya dua secret berikut pada Supabase Edge Function Secrets (jangan di frontend atau GitHub):
+
+| Secret | Value |
+|---|---|
+| `ANTHROPIC_API_KEY` | API key dari Anthropic Console |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` |
+
+Pengujian awal nanti dilakukan pada satu agen nonpilot dalam sandbox/lingkup terisolasi setelah Founder menyetujui perluasan server allowlist. Jangan aktifkan 18 agen sekaligus. Lakukan pengujian bertahap, satu agen pada satu waktu, dengan batas biaya dan audit log.
