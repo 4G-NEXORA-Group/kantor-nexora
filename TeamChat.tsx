@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { supabase } from "./supabaseClient";
 import { agents, sharedAgents } from "./agentRegistry";
-import { Building2, Bot, CheckCheck, CircleHelp, LockKeyhole, MessageCircle, Send, ShieldCheck, Users } from "lucide-react";
+import { Building2, Bot, CheckCheck, CircleHelp, LockKeyhole, MessageCircle, Send, ShieldCheck, Users, Volume2, VolumeX } from "lucide-react";
 
 type ChatRoom={id:string;name:string;description:string;members:string[]};
 type ChatMessage={id:string;channel_id:string;sender_type:"founder"|"agent"|"system";sender_id:string|null;sender_name:string;content:string;created_at:string};
@@ -28,6 +28,31 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
  const [pilotStatuses,setPilotStatuses]=useState<Record<string,"tested"|"ready"|"blueprint">>({});
  const [runtimeActive,setRuntimeActive]=useState(false);
  const messageAreaRef=useRef<HTMLDivElement|null>(null);
+ const notificationSoundEnabledRef=useRef(false);
+ const notificationAudioRef=useRef<AudioContext|null>(null);
+ const notifiedMessageIdsRef=useRef<Set<string>>(new Set());
+ const [notificationSoundEnabled,setNotificationSoundEnabled]=useState(false);
+ useEffect(()=>{notificationSoundEnabledRef.current=notificationSoundEnabled},[notificationSoundEnabled]);
+ function playIncomingNotification(){
+  const audio=notificationAudioRef.current;
+  if(!notificationSoundEnabledRef.current||!audio||audio.state!=="running")return;
+  const start=audio.currentTime;
+  [659.25,880].forEach((frequency,index)=>{
+   const oscillator=audio.createOscillator(),gain=audio.createGain(),noteStart=start+index*0.13;
+   oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,noteStart);
+   gain.gain.setValueAtTime(0.0001,noteStart);gain.gain.exponentialRampToValueAtTime(0.12,noteStart+0.015);gain.gain.exponentialRampToValueAtTime(0.0001,noteStart+0.16);
+   oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(noteStart);oscillator.stop(noteStart+0.17);
+  });
+ }
+ async function toggleNotificationSound(){
+  if(notificationSoundEnabledRef.current){notificationSoundEnabledRef.current=false;setNotificationSoundEnabled(false);setNotice("Suara notifikasi dimatikan.");return;}
+  try{
+   if(typeof window.AudioContext!=="function")throw new Error("Browser ini belum mendukung suara notifikasi.");
+   const audio=notificationAudioRef.current??new window.AudioContext();notificationAudioRef.current=audio;
+   if(audio.state!=="running")await audio.resume();
+   notificationSoundEnabledRef.current=true;setNotificationSoundEnabled(true);setNotice("Suara notifikasi pesan agen aktif di perangkat ini.");playIncomingNotification();
+  }catch(error){setNotice(error instanceof Error?error.message:"Suara notifikasi belum dapat diaktifkan.");}
+ }
  const room=useMemo(()=>rooms.find(r=>r.id===roomId)??rooms[0],[roomId]);
  const members=useMemo(()=>room.members.filter(name=>name!=="Founder / CEO"),[room]);
  useEffect(()=>{
@@ -42,7 +67,14 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
   void load();
   if(demoMode||!supabase)return()=>{active=false};
   const channel=supabase.channel("nexora-chat-"+roomId).on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_messages",filter:"channel_id=eq."+roomId},payload=>{
-   if(active)setMessages(prev=>unique([...prev,payload.new as ChatMessage]));
+   if(active){
+     const incoming=payload.new as ChatMessage;
+     if(incoming.sender_type==="agent"&&!notifiedMessageIdsRef.current.has(incoming.id)){
+      notifiedMessageIdsRef.current.add(incoming.id);
+      playIncomingNotification();
+     }
+     setMessages(prev=>unique([...prev,incoming]));
+    }
   }).subscribe();
   return()=>{active=false;void supabase?.removeChannel(channel)};
  },[demoMode,roomId]);
@@ -99,7 +131,7 @@ export default function TeamChat({demoMode,founderId,founderName,roomId,onRoomCh
     <div className="chat-room-foot"><ShieldCheck size={15}/><span>{demoMode?"Demo lokal · belum untuk data rahasia":"Akses diatur oleh kebijakan Founder"}</span></div>
    </aside>
    <section className="chat-main">
-    <header className="chat-header"><div className="chat-header-avatar"><Users size={18}/></div><div className="chat-header-copy"><b>{room.name}</b><small>{room.description}</small></div><button className="chat-members-toggle" onClick={()=>setShowMembers(v=>!v)}><Users size={15}/><span>{room.members.length}</span></button></header>
+    <header className="chat-header"><div className="chat-header-avatar"><Users size={18}/></div><div className="chat-header-copy"><b>{room.name}</b><small>{room.description}</small></div><div className="chat-header-actions"><button type="button" className="chat-sound-toggle" aria-label={notificationSoundEnabled?"Matikan suara notifikasi":"Aktifkan suara notifikasi"} aria-pressed={notificationSoundEnabled} title={notificationSoundEnabled?"Suara notifikasi aktif":"Aktifkan suara notifikasi"} onClick={()=>void toggleNotificationSound()}>{notificationSoundEnabled?<Volume2 size={15}/>:<VolumeX size={15}/>}<span>Suara</span></button><button className="chat-members-toggle" onClick={()=>setShowMembers(v=>!v)}><Users size={15}/><span>{room.members.length}</span></button></div></header>
     <div className="chat-message-area" ref={messageAreaRef}>
      <div className="chat-room-welcome"><span className="chat-welcome-icon"><MessageCircle size={19}/></span><b>{room.name}</b><p>{room.description}</p><small>Ruang privat internal · {room.members.length} profil anggota</small></div>
      {loading&&<p className="chat-state">Memuat percakapan...</p>}{error&&<p className="chat-error">{error}</p>}
